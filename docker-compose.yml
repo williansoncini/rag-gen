@@ -1,0 +1,146 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: rag-builder-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rag_builder}
+      POSTGRES_USER: ${POSTGRES_USER:-ragbuilder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ragbuilder}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ragbuilder} -d ${POSTGRES_DB:-rag_builder}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    container_name: rag-builder-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  unstructured:
+    image: downloads.unstructured.io/unstructured-io/unstructured-api:latest
+    container_name: rag-builder-unstructured
+    environment:
+      UNSTRUCTURED_MEMORY_FREE_MINIMUM_MB: 512
+    ports:
+      - "8000:8000"
+
+  redis:
+    image: redis:7-alpine
+    container_name: rag-builder-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-builder-ollama
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: rag-builder-ollama-init
+    restart: "no"
+    profiles: ["local-llm"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:0.5b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-mxbai-embed-large}
+    entrypoint: ["/bin/sh", "-lc"]
+    command: >
+      ollama pull "$OLLAMA_CHAT_MODEL" &&
+      ollama pull "$OLLAMA_EMBEDDING_MODEL"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: rag-builder-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
+      unstructured:
+        condition: service_started
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://ragbuilder:ragbuilder@db:5432/rag_builder}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      UNSTRUCTURED_URL: ${UNSTRUCTURED_URL:-http://unstructured:8000}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/data/uploads}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEFAULT_CLOUD_LLM_MODEL: ${DEFAULT_CLOUD_LLM_MODEL:-openai/gpt-4o-mini}
+      DEFAULT_ANTHROPIC_LLM_MODEL: ${DEFAULT_ANTHROPIC_LLM_MODEL:-anthropic/claude-3-7-sonnet-latest}
+      DEFAULT_CLOUD_EMBEDDING_MODEL: ${DEFAULT_CLOUD_EMBEDDING_MODEL:-openai/text-embedding-3-large}
+      DEFAULT_LOCAL_LLM_MODEL: ${DEFAULT_LOCAL_LLM_MODEL:-ollama/qwen2.5:0.5b}
+      DEFAULT_LOCAL_EMBEDDING_MODEL: ${DEFAULT_LOCAL_EMBEDDING_MODEL:-ollama/mxbai-embed-large}
+      DEFAULT_CHUNK_SIZE: ${DEFAULT_CHUNK_SIZE:-1200}
+      DEFAULT_CHUNK_OVERLAP: ${DEFAULT_CHUNK_OVERLAP:-200}
+      RETRIEVAL_CANDIDATE_MULTIPLIER: ${RETRIEVAL_CANDIDATE_MULTIPLIER:-3}
+      RETRIEVAL_MIN_SCORE: ${RETRIEVAL_MIN_SCORE:-0.35}
+      RETRIEVAL_MIN_LEXICAL_OVERLAP: ${RETRIEVAL_MIN_LEXICAL_OVERLAP:-0.12}
+      RETRIEVAL_MAX_CONTEXT_CHARS: ${RETRIEVAL_MAX_CONTEXT_CHARS:-7000}
+      MINIMUM_ELEMENT_CHARS: ${MINIMUM_ELEMENT_CHARS:-40}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - backend_uploads:/data/uploads
+    ports:
+      - "8001:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: rag-builder-frontend
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8001}
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+  backend_uploads:
+  ollama_data:
+
+# Opcional: para acelerar o Ollama com GPU NVIDIA, adicione ao servico `ollama`:
+#
+#    deploy:
+#      resources:
+#        reservations:
+#          devices:
+#            - driver: nvidia
+#              count: all
+#              capabilities: [gpu]
+#
+#  Depois, reinicie com `docker compose --profile local-llm up --build -d`.

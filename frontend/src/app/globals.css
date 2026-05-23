@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 42 46% 96%;
+    --foreground: 210 28% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 28% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 28% 15%;
+    --primary: 188 88% 30%;
+    --primary-foreground: 45 100% 97%;
+    --secondary: 35 68% 90%;
+    --secondary-foreground: 210 28% 18%;
+    --muted: 39 34% 92%;
+    --muted-foreground: 212 16% 40%;
+    --accent: 17 91% 61%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 211 24% 83%;
+    --input: 211 24% 83%;
+    --ring: 188 88% 30%;
+    --radius: 1.25rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(250, 120, 83, 0.2), transparent 35%),
+      radial-gradient(circle at 95% 10%, rgba(15, 123, 127, 0.18), transparent 30%),
+      radial-gradient(circle at 80% 100%, rgba(245, 188, 76, 0.18), transparent 22%),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.84)),
+      linear-gradient(to right, rgba(21, 53, 71, 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(21, 53, 71, 0.07) 1px, transparent 1px);
+    background-size: auto, auto, auto, auto, 32px 32px, 32px 32px;
+  }
+
+  ::selection {
+    background: hsla(var(--primary), 0.22);
+  }
+}
+
+@layer components {
+  .hero-orb {
+    position: absolute;
+    inset: auto;
+    pointer-events: none;
+    border-radius: 9999px;
+    filter: blur(32px);
+    opacity: 0.6;
+  }
+
+  .glass-mesh {
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58)),
+      rgba(255, 255, 255, 0.5);
+    backdrop-filter: blur(20px);
+  }
+}

@@ -1,0 +1,183 @@
+import shutil
+import uuid
+from pathlib import Path
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+
+from app.api.deps import DatabaseSession, get_project_or_404
+from app.core.config import get_settings
+from app.core.security import build_qdrant_collection_name, generate_public_api_key
+from app.models.document_file import DocumentFile
+from app.models.project import Project
+from app.schemas.chat import ChatRequest
+from app.schemas.document_file import DocumentFileRead
+from app.schemas.project import ProjectCreate, ProjectRead, ProjectReindexResponse, ProjectUpdate
+from app.services.chat import stream_chat_response
+from app.services.ingestion import ingest_document_file, reindex_project_documents
+from app.services.providers import validate_model_selection
+
+router = APIRouter()
+
+
+@router.get("", response_model=list[ProjectRead])
+def list_projects(db: DatabaseSession) -> list[Project]:
+    projects = db.scalars(select(Project).order_by(Project.created_at.desc())).all()
+    return list(projects)
+
+
+@router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+def create_project(payload: ProjectCreate, db: DatabaseSession) -> Project:
+    try:
+        validate_model_selection(payload.llm_model, payload.embedding_model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    project_id = uuid.uuid4()
+    project = Project(
+        id=project_id,
+        name=payload.name,
+        description=payload.description,
+        chunk_size=payload.chunk_size,
+        chunk_overlap=payload.chunk_overlap,
+        embedding_model=payload.embedding_model,
+        llm_model=payload.llm_model,
+        qdrant_collection_name=build_qdrant_collection_name(payload.name, str(project_id)),
+        public_api_key=generate_public_api_key(),
+    )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.patch("/{project_id}", response_model=ProjectRead)
+def update_project(project_id: UUID, payload: ProjectUpdate, db: DatabaseSession) -> Project:
+    project = get_project_or_404(db, project_id)
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        return project
+
+    next_chunk_size = changes.get("chunk_size", project.chunk_size)
+    next_chunk_overlap = changes.get("chunk_overlap", project.chunk_overlap)
+    if next_chunk_overlap >= next_chunk_size:
+        raise HTTPException(status_code=400, detail="chunk_overlap must be smaller than chunk_size")
+
+    next_llm_model = changes.get("llm_model", project.llm_model)
+    next_embedding_model = changes.get("embedding_model", project.embedding_model)
+    try:
+        validate_model_selection(next_llm_model, next_embedding_model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    for field, value in changes.items():
+        setattr(project, field, value)
+
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.get("/{project_id}", response_model=ProjectRead)
+def get_project(project_id: UUID, db: DatabaseSession) -> Project:
+    return get_project_or_404(db, project_id)
+
+
+@router.post(
+    "/{project_id}/upload",
+    response_model=list[DocumentFileRead],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def upload_project_files(
+    project_id: UUID,
+    background_tasks: BackgroundTasks,
+    db: DatabaseSession,
+    files: list[UploadFile] = File(...),
+) -> list[DocumentFile]:
+    settings = get_settings()
+    project = get_project_or_404(db, project_id)
+
+    if not files:
+        raise HTTPException(status_code=400, detail="At least one file is required")
+
+    for upload in files:
+        suffix = Path(upload.filename or "").suffix.lower()
+        if suffix not in settings.supported_upload_extensions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported file type: {upload.filename}",
+            )
+
+    target_dir = Path(settings.upload_dir) / str(project.id)
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    stored_records: list[DocumentFile] = []
+    for upload in files:
+        suffix = Path(upload.filename or "").suffix.lower()
+        stored_name = f"{uuid.uuid4()}{suffix}"
+        target_path = target_dir / stored_name
+        with target_path.open("wb") as output_stream:
+            shutil.copyfileobj(upload.file, output_stream)
+
+        record = DocumentFile(
+            project_id=project.id,
+            filename=upload.filename or stored_name,
+            storage_path=str(target_path),
+        )
+        db.add(record)
+        db.flush()
+        stored_records.append(record)
+        upload.file.close()
+
+    db.commit()
+    for record in stored_records:
+        background_tasks.add_task(ingest_document_file, str(record.id))
+        db.refresh(record)
+    return stored_records
+
+
+@router.get("/{project_id}/files", response_model=list[DocumentFileRead])
+def list_project_files(project_id: UUID, db: DatabaseSession) -> list[DocumentFile]:
+    get_project_or_404(db, project_id)
+    files = db.scalars(
+        select(DocumentFile)
+        .where(DocumentFile.project_id == project_id)
+        .order_by(DocumentFile.created_at.desc())
+    ).all()
+    return list(files)
+
+
+@router.post(
+    "/{project_id}/reindex",
+    response_model=ProjectReindexResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def reindex_project(project_id: UUID, background_tasks: BackgroundTasks, db: DatabaseSession) -> ProjectReindexResponse:
+    project = get_project_or_404(db, project_id)
+    try:
+        validate_model_selection(project.llm_model, project.embedding_model)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    queued_files = len(
+        db.scalars(select(DocumentFile.id).where(DocumentFile.project_id == project.id)).all()
+    )
+    background_tasks.add_task(reindex_project_documents, str(project.id))
+    return ProjectReindexResponse(status="queued", queued_files=queued_files)
+
+
+@router.post("/{project_id}/chat")
+def chat_with_project(project_id: UUID, payload: ChatRequest, db: DatabaseSession) -> StreamingResponse:
+    project = get_project_or_404(db, project_id)
+    stream = stream_chat_response(db=db, project=project, request=payload)
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
