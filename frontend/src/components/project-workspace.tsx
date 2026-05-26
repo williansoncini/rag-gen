@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ChevronLeft, KeyRound, RefreshCcw } from "lucide-react";
 
 import { ChatPlayground } from "@/components/chat-playground";
@@ -10,8 +10,8 @@ import { ProjectSettingsPanel } from "@/components/project-settings-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getProject, getPublicQueryEndpoint, getRuntimeConfig, listProjectFiles } from "@/lib/api";
-import type { DocumentFile, Project, RuntimeConfig } from "@/types";
+import { getProject, getProjectProviderSettings, getPublicQueryEndpoint, getRuntimeConfig, listProjectFiles } from "@/lib/api";
+import type { DocumentFile, Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
 type ProjectWorkspaceProps = {
   projectId: string;
@@ -21,8 +21,34 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [runtimeConfig, setRuntimeConfig] = useState<RuntimeConfig | null>(null);
+  const [providerSettings, setProviderSettings] = useState<ProjectProviderSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshFiles = useEffectEvent(async () => {
+    setFiles(await listProjectFiles(projectId));
+  });
+
+  const refresh = useEffectEvent(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [projectData, fileData, runtimeData, providerData] = await Promise.all([
+        getProject(projectId),
+        listProjectFiles(projectId),
+        getRuntimeConfig().catch(() => null),
+        getProjectProviderSettings(projectId).catch(() => null),
+      ]);
+      setProject(projectData);
+      setFiles(fileData);
+      setRuntimeConfig(runtimeData);
+      setProviderSettings(providerData);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Falha ao carregar o projeto.");
+    } finally {
+      setLoading(false);
+    }
+  });
 
   useEffect(() => {
     void refresh();
@@ -39,29 +65,6 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
 
     return () => window.clearInterval(interval);
   }, [files, projectId]);
-
-  async function refreshFiles() {
-    setFiles(await listProjectFiles(projectId));
-  }
-
-  async function refresh() {
-    try {
-      setLoading(true);
-      setError(null);
-      const [projectData, fileData, runtimeData] = await Promise.all([
-        getProject(projectId),
-        listProjectFiles(projectId),
-        getRuntimeConfig().catch(() => null),
-      ]);
-      setProject(projectData);
-      setFiles(fileData);
-      setRuntimeConfig(runtimeData);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Falha ao carregar o projeto.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -108,7 +111,13 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
         </div>
 
         <section className="grid gap-4 xl:grid-cols-3">
-          <ProjectSettingsPanel project={project} runtimeConfig={runtimeConfig} onUpdated={setProject} />
+          <ProjectSettingsPanel
+            project={project}
+            runtimeConfig={runtimeConfig}
+            providerSettings={providerSettings}
+            onUpdated={setProject}
+            onProviderSettingsUpdated={setProviderSettings}
+          />
 
           <Card className="glass-mesh border-white/70">
             <CardHeader>

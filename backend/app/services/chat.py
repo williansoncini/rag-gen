@@ -14,6 +14,7 @@ from app.models.chat import ChatMessage, ChatRole, ChatSession
 from app.models.project import Project
 from app.schemas.chat import ChatRequest
 from app.services.providers import get_embedding_model, get_llm
+from app.services.provider_settings import ProviderResolution, resolve_provider_context
 from app.services.qdrant import get_vector_store
 
 RAG_PROMPT_TEMPLATE = """You are the assistant of a multi-project RAG platform.
@@ -224,9 +225,13 @@ def _format_context(evidences: list[RetrievedEvidence]) -> str:
     return "\n\n".join(blocks)
 
 
-def _resolve_retrieval(project: Project, request: ChatRequest) -> tuple[str, list[dict[str, Any]], str]:
+def _resolve_retrieval(
+    project: Project,
+    request: ChatRequest,
+    provider_resolution: ProviderResolution,
+) -> tuple[str, list[dict[str, Any]], str]:
     settings = get_settings()
-    embed_model = get_embedding_model(project.embedding_model)
+    embed_model = get_embedding_model(project.embedding_model, provider_resolution)
     vector_store = get_vector_store(
         project.qdrant_collection_name,
         enable_hybrid=settings.qdrant_enable_hybrid,
@@ -289,8 +294,12 @@ def _persist_message(
     db.commit()
 
 
-def _iter_completion_deltas(prompt: str, llm_model_name: str) -> Generator[str, None, None]:
-    llm = get_llm(llm_model_name)
+def _iter_completion_deltas(
+    prompt: str,
+    llm_model_name: str,
+    provider_resolution: ProviderResolution,
+) -> Generator[str, None, None]:
+    llm = get_llm(llm_model_name, provider_resolution)
     previous_text = ""
     for chunk in llm.stream_complete(prompt):
         delta = getattr(chunk, "delta", "") or ""
@@ -321,7 +330,8 @@ def stream_chat_response(
     chat_session = _get_or_create_chat_session(db, project.id, request.session_id)
     _persist_message(db, chat_session.id, ChatRole.USER, request.message)
 
-    context, sources, resolved_mode = _resolve_retrieval(project, request)
+    provider_resolution = resolve_provider_context(db, project)
+    context, sources, resolved_mode = _resolve_retrieval(project, request, provider_resolution)
     prompt = RAG_PROMPT_TEMPLATE.format(context=context, question=request.message)
 
     def iterator() -> Generator[str, None, None]:
@@ -343,7 +353,7 @@ def stream_chat_response(
         try:
             # Tokens are forwarded as SSE so the frontend can paint the answer incrementally
             # and attach the citations once retrieval is complete.
-            for delta in _iter_completion_deltas(prompt, project.llm_model):
+            for delta in _iter_completion_deltas(prompt, project.llm_model, provider_resolution):
                 answer_parts.append(delta)
                 yield _sse("token", {"value": delta})
 
@@ -371,7 +381,8 @@ def run_chat_completion(
     chat_session = _get_or_create_chat_session(db, project.id, request.session_id)
     _persist_message(db, chat_session.id, ChatRole.USER, request.message)
 
-    context, sources, _ = _resolve_retrieval(project, request)
+    provider_resolution = resolve_provider_context(db, project)
+    context, sources, _ = _resolve_retrieval(project, request, provider_resolution)
     if not sources:
         _persist_message(db, chat_session.id, ChatRole.ASSISTANT, NO_EVIDENCE_MESSAGE, [])
         return {
@@ -381,7 +392,9 @@ def run_chat_completion(
         }
 
     prompt = RAG_PROMPT_TEMPLATE.format(context=context, question=request.message)
-    answer = "".join(_iter_completion_deltas(prompt, project.llm_model)).strip()
+    answer = "".join(
+        _iter_completion_deltas(prompt, project.llm_model, provider_resolution)
+    ).strip()
     _persist_message(db, chat_session.id, ChatRole.ASSISTANT, answer, sources)
     return {
         "answer": answer,

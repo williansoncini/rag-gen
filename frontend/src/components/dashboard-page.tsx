@@ -3,17 +3,19 @@
 import { useEffect, useState } from "react";
 import { Database, Files, MessageSquareMore, Plus } from "lucide-react";
 
+import { PlatformSettingsPanel } from "@/components/platform-settings-panel";
 import { ProjectCard } from "@/components/project-card";
 import { ProjectWizard } from "@/components/project-wizard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getRuntimeConfig, listProjects } from "@/lib/api";
-import type { Project, RuntimeConfig } from "@/types";
+import { getPlatformSettings, getRuntimeConfig, listProjects } from "@/lib/api";
+import type { PlatformSettings, Project, RuntimeConfig } from "@/types";
 
 export function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [runtimeConfig, setRuntimeConfig] = useState<RuntimeConfig | null>(null);
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -26,12 +28,14 @@ export function DashboardPage() {
     try {
       setLoading(true);
       setError(null);
-      const [projectData, runtimeData] = await Promise.all([
+      const [projectData, runtimeData, platformData] = await Promise.all([
         listProjects(),
         getRuntimeConfig().catch(() => null),
+        getPlatformSettings().catch(() => null),
       ]);
       setProjects(projectData);
       setRuntimeConfig(runtimeData);
+      setPlatformSettings(platformData);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Nao foi possivel carregar os projetos.");
     } finally {
@@ -105,6 +109,14 @@ export function DashboardPage() {
         </section>
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="sm:col-span-2 xl:col-span-3">
+            <PlatformSettingsPanel
+              runtimeConfig={runtimeConfig}
+              platformSettings={platformSettings}
+              onUpdated={refreshProjects}
+            />
+          </div>
+
           {loading ? (
             <Card className="glass-mesh border-white/70 sm:col-span-2 xl:col-span-3">
               <CardContent className="p-8 text-center text-muted-foreground">Carregando projetos...</CardContent>

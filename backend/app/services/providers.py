@@ -9,7 +9,7 @@ from llama_index.llms.anthropic import Anthropic
 from llama_index.llms.ollama import Ollama
 from llama_index.llms.openai import OpenAI
 
-from app.core.config import get_settings
+from app.services.provider_settings import ProviderResolution
 
 
 @dataclass(frozen=True)
@@ -33,74 +33,99 @@ def parse_model_reference(raw_value: str, default_provider: str = "ollama") -> M
     return ModelReference(provider=normalized_provider, model_name=normalized_model_name)
 
 
-def validate_model_selection(llm_model: str, embedding_model: str) -> None:
-    _validate_model_reference(parse_model_reference(llm_model), kind="llm")
-    _validate_model_reference(parse_model_reference(embedding_model), kind="embedding")
+def validate_model_selection(
+    llm_model: str,
+    embedding_model: str,
+    provider_resolution: ProviderResolution,
+) -> None:
+    _validate_model_reference(
+        parse_model_reference(llm_model),
+        kind="llm",
+        provider_resolution=provider_resolution,
+    )
+    _validate_model_reference(
+        parse_model_reference(embedding_model),
+        kind="embedding",
+        provider_resolution=provider_resolution,
+    )
 
 
 def _validate_model_reference(
     model_ref: ModelReference,
     *,
     kind: Literal["llm", "embedding"],
+    provider_resolution: ProviderResolution,
 ) -> None:
-    settings = get_settings()
-
-    if model_ref.provider == "openai" and not settings.openai_api_key:
-        raise ValueError("OPENAI_API_KEY is required to use OpenAI models")
+    if model_ref.provider == "openai" and not provider_resolution.openai_api_key:
+        raise ValueError(
+            "Configure an OpenAI API key in the platform settings or project settings to use OpenAI models"
+        )
 
     if model_ref.provider == "anthropic":
         if kind == "embedding":
             raise ValueError("Anthropic is supported for chat only; choose OpenAI or Ollama for embeddings")
-        if not settings.anthropic_api_key:
+        if not provider_resolution.anthropic_api_key:
             raise ValueError("ANTHROPIC_API_KEY is required to use Anthropic chat models")
 
+    if model_ref.provider == "ollama" and not provider_resolution.provider_availability["ollama"]:
+        raise ValueError("Ollama is not available. Enable the local provider before selecting Ollama models")
 
-def get_embedding_model(raw_value: str) -> BaseEmbedding:
-    settings = get_settings()
+
+def get_embedding_model(raw_value: str, provider_resolution: ProviderResolution) -> BaseEmbedding:
     model_ref = parse_model_reference(raw_value)
-    _validate_model_reference(model_ref, kind="embedding")
+    _validate_model_reference(
+        model_ref,
+        kind="embedding",
+        provider_resolution=provider_resolution,
+    )
 
     if model_ref.provider == "ollama":
+        if not provider_resolution.ollama_base_url:
+            raise ValueError("OLLAMA_BASE_URL is required for Ollama embeddings")
         return OllamaEmbedding(
             model_name=model_ref.model_name,
-            base_url=settings.ollama_base_url,
+            base_url=provider_resolution.ollama_base_url,
         )
 
     if model_ref.provider == "openai":
-        if not settings.openai_api_key:
+        if not provider_resolution.openai_api_key:
             raise ValueError("OPENAI_API_KEY is required for OpenAI embeddings")
-        return OpenAIEmbedding(model=model_ref.model_name, api_key=settings.openai_api_key)
+        return OpenAIEmbedding(
+            model=model_ref.model_name,
+            api_key=provider_resolution.openai_api_key,
+        )
 
     raise ValueError("Anthropic does not provide an embeddings API for this template")
 
 
-def get_llm(raw_value: str) -> LLM:
-    settings = get_settings()
+def get_llm(raw_value: str, provider_resolution: ProviderResolution) -> LLM:
     model_ref = parse_model_reference(raw_value)
-    _validate_model_reference(model_ref, kind="llm")
+    _validate_model_reference(model_ref, kind="llm", provider_resolution=provider_resolution)
 
     if model_ref.provider == "ollama":
+        if not provider_resolution.ollama_base_url:
+            raise ValueError("OLLAMA_BASE_URL is required for Ollama chat models")
         return Ollama(
             model=model_ref.model_name,
-            base_url=settings.ollama_base_url,
+            base_url=provider_resolution.ollama_base_url,
             request_timeout=180.0,
             temperature=0.1,
         )
 
     if model_ref.provider == "openai":
-        if not settings.openai_api_key:
+        if not provider_resolution.openai_api_key:
             raise ValueError("OPENAI_API_KEY is required for OpenAI chat models")
         return OpenAI(
             model=model_ref.model_name,
-            api_key=settings.openai_api_key,
+            api_key=provider_resolution.openai_api_key,
             temperature=0.1,
         )
 
-    if not settings.anthropic_api_key:
+    if not provider_resolution.anthropic_api_key:
         raise ValueError("ANTHROPIC_API_KEY is required for Anthropic chat models")
     return Anthropic(
         model=model_ref.model_name,
-        api_key=settings.anthropic_api_key,
+        api_key=provider_resolution.anthropic_api_key,
         temperature=0.1,
         max_tokens=1200,
     )

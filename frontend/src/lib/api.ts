@@ -1,12 +1,17 @@
 import type {
   ChatStreamPayload,
   DocumentFile,
+  PlatformSettings,
+  PlatformSettingsUpdatePayload,
   Project,
   ProjectCreatePayload,
+  ProjectProviderSettings,
+  ProjectProviderSettingsUpdatePayload,
   ProjectUpdatePayload,
   ReindexResponse,
   RetrievalMode,
   RuntimeConfig,
+  RuntimeModelCatalog,
   SourceCitation,
 } from "@/types";
 import { streamSse } from "@/lib/sse";
@@ -17,47 +22,70 @@ type JsonOptions = RequestInit & {
   body?: BodyInit | null;
 };
 
-export const LLM_MODEL_OPTIONS = [
-  {
-    label: "gpt-4o-mini via OpenAI",
-    value: "openai/gpt-4o-mini",
-  },
-  {
-    label: "claude-3-7-sonnet via Anthropic",
-    value: "anthropic/claude-3-7-sonnet-latest",
-  },
-  {
-    label: "qwen2.5:0.5b via Ollama",
-    value: "ollama/qwen2.5:0.5b",
-  },
-  {
-    label: "llama3.2:1b via Ollama",
-    value: "ollama/llama3.2:1b",
-  },
-  {
-    label: "llama3.2:latest via Ollama",
-    value: "ollama/llama3.2:latest",
-  },
-  {
-    label: "llama3.1:8b via Ollama",
-    value: "ollama/llama3.1:8b",
-  },
-] as const;
+export const FALLBACK_MODEL_CATALOG: RuntimeModelCatalog = {
+  llm: [
+    {
+      label: "gpt-4o-mini via OpenAI",
+      value: "openai/gpt-4o-mini",
+      provider: "openai",
+      enabled: true,
+    },
+    {
+      label: "claude-3-7-sonnet via Anthropic",
+      value: "anthropic/claude-3-7-sonnet-latest",
+      provider: "anthropic",
+      enabled: true,
+    },
+    {
+      label: "qwen2.5:0.5b via Ollama",
+      value: "ollama/qwen2.5:0.5b",
+      provider: "ollama",
+      enabled: true,
+    },
+    {
+      label: "llama3.2:1b via Ollama",
+      value: "ollama/llama3.2:1b",
+      provider: "ollama",
+      enabled: true,
+    },
+    {
+      label: "llama3.2:latest via Ollama",
+      value: "ollama/llama3.2:latest",
+      provider: "ollama",
+      enabled: true,
+    },
+    {
+      label: "llama3.1:8b via Ollama",
+      value: "ollama/llama3.1:8b",
+      provider: "ollama",
+      enabled: true,
+    },
+  ],
+  embedding: [
+    {
+      label: "text-embedding-3-large via OpenAI",
+      value: "openai/text-embedding-3-large",
+      provider: "openai",
+      enabled: true,
+    },
+    {
+      label: "mxbai-embed-large via Ollama",
+      value: "ollama/mxbai-embed-large",
+      provider: "ollama",
+      enabled: true,
+    },
+    {
+      label: "nomic-embed-text via Ollama",
+      value: "ollama/nomic-embed-text",
+      provider: "ollama",
+      enabled: true,
+    },
+  ],
+};
 
-export const EMBEDDING_MODEL_OPTIONS = [
-  {
-    label: "text-embedding-3-large via OpenAI",
-    value: "openai/text-embedding-3-large",
-  },
-  {
-    label: "mxbai-embed-large via Ollama",
-    value: "ollama/mxbai-embed-large",
-  },
-  {
-    label: "nomic-embed-text via Ollama",
-    value: "ollama/nomic-embed-text",
-  },
-] as const;
+export function getRuntimeModelCatalog(runtimeConfig: RuntimeConfig | null): RuntimeModelCatalog {
+  return runtimeConfig?.model_catalog ?? FALLBACK_MODEL_CATALOG;
+}
 
 
 async function readErrorMessage(response: Response) {
@@ -102,8 +130,23 @@ export async function getRuntimeConfig() {
   return apiFetch<RuntimeConfig>("/api/runtime");
 }
 
+export async function getPlatformSettings() {
+  return apiFetch<PlatformSettings>("/api/settings");
+}
+
+export async function updatePlatformSettings(payload: PlatformSettingsUpdatePayload) {
+  return apiFetch<PlatformSettings>("/api/settings", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function getProject(projectId: string) {
   return apiFetch<Project>(`/api/projects/${projectId}`);
+}
+
+export async function getProjectProviderSettings(projectId: string) {
+  return apiFetch<ProjectProviderSettings>(`/api/projects/${projectId}/provider-settings`);
 }
 
 export async function createProject(payload: ProjectCreatePayload) {
@@ -115,6 +158,16 @@ export async function createProject(payload: ProjectCreatePayload) {
 
 export async function updateProject(projectId: string, payload: ProjectUpdatePayload) {
   return apiFetch<Project>(`/api/projects/${projectId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateProjectProviderSettings(
+  projectId: string,
+  payload: ProjectProviderSettingsUpdatePayload,
+) {
+  return apiFetch<ProjectProviderSettings>(`/api/projects/${projectId}/provider-settings`, {
     method: "PATCH",
     body: JSON.stringify(payload),
   });

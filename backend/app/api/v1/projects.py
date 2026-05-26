@@ -15,9 +15,15 @@ from app.models.project import Project
 from app.schemas.chat import ChatRequest
 from app.schemas.document_file import DocumentFileRead
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectReindexResponse, ProjectUpdate
+from app.schemas.settings import ProjectProviderSettingsRead, ProjectProviderSettingsUpdate
 from app.services.chat import stream_chat_response
 from app.services.ingestion import ingest_document_file, reindex_project_documents
 from app.services.providers import validate_model_selection
+from app.services.provider_settings import (
+    project_has_openai_override,
+    resolve_provider_context,
+    update_project_provider_override,
+)
 
 router = APIRouter()
 
@@ -30,8 +36,12 @@ def list_projects(db: DatabaseSession) -> list[Project]:
 
 @router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
 def create_project(payload: ProjectCreate, db: DatabaseSession) -> Project:
+    provider_resolution = resolve_provider_context(db, probe_ollama=True)
+    llm_model = payload.llm_model or provider_resolution.default_llm_model
+    embedding_model = payload.embedding_model or provider_resolution.default_embedding_model
+
     try:
-        validate_model_selection(payload.llm_model, payload.embedding_model)
+        validate_model_selection(llm_model, embedding_model, provider_resolution)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -42,8 +52,8 @@ def create_project(payload: ProjectCreate, db: DatabaseSession) -> Project:
         description=payload.description,
         chunk_size=payload.chunk_size,
         chunk_overlap=payload.chunk_overlap,
-        embedding_model=payload.embedding_model,
-        llm_model=payload.llm_model,
+        embedding_model=embedding_model,
+        llm_model=llm_model,
         qdrant_collection_name=build_qdrant_collection_name(payload.name, str(project_id)),
         public_api_key=generate_public_api_key(),
     )
@@ -68,7 +78,11 @@ def update_project(project_id: UUID, payload: ProjectUpdate, db: DatabaseSession
     next_llm_model = changes.get("llm_model", project.llm_model)
     next_embedding_model = changes.get("embedding_model", project.embedding_model)
     try:
-        validate_model_selection(next_llm_model, next_embedding_model)
+        validate_model_selection(
+            next_llm_model,
+            next_embedding_model,
+            resolve_provider_context(db, project, probe_ollama=True),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -158,7 +172,11 @@ def list_project_files(project_id: UUID, db: DatabaseSession) -> list[DocumentFi
 def reindex_project(project_id: UUID, background_tasks: BackgroundTasks, db: DatabaseSession) -> ProjectReindexResponse:
     project = get_project_or_404(db, project_id)
     try:
-        validate_model_selection(project.llm_model, project.embedding_model)
+        validate_model_selection(
+            project.llm_model,
+            project.embedding_model,
+            resolve_provider_context(db, project, probe_ollama=True),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -167,6 +185,47 @@ def reindex_project(project_id: UUID, background_tasks: BackgroundTasks, db: Dat
     )
     background_tasks.add_task(reindex_project_documents, str(project.id))
     return ProjectReindexResponse(status="queued", queued_files=queued_files)
+
+
+@router.get("/{project_id}/provider-settings", response_model=ProjectProviderSettingsRead)
+def get_project_provider_settings(project_id: UUID, db: DatabaseSession) -> ProjectProviderSettingsRead:
+    project = get_project_or_404(db, project_id)
+    provider_resolution = resolve_provider_context(db, project)
+    return ProjectProviderSettingsRead(
+        project_id=project.id,
+        openai_api_key_override_configured=project_has_openai_override(db, project),
+        effective_openai_api_key_configured=bool(provider_resolution.openai_api_key),
+        effective_openai_api_key_source=provider_resolution.openai_api_key_source,
+    )
+
+
+@router.patch("/{project_id}/provider-settings", response_model=ProjectProviderSettingsRead)
+def update_project_provider_settings(
+    project_id: UUID,
+    payload: ProjectProviderSettingsUpdate,
+    db: DatabaseSession,
+) -> ProjectProviderSettingsRead:
+    project = get_project_or_404(db, project_id)
+
+    try:
+        update_project_provider_override(
+            db,
+            project,
+            openai_api_key=payload.openai_api_key,
+            clear_openai_api_key=payload.clear_openai_api_key,
+        )
+        provider_resolution = resolve_provider_context(db, project, probe_ollama=True)
+        validate_model_selection(project.llm_model, project.embedding_model, provider_resolution)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    refreshed_provider_resolution = resolve_provider_context(db, project)
+    return ProjectProviderSettingsRead(
+        project_id=project.id,
+        openai_api_key_override_configured=project_has_openai_override(db, project),
+        effective_openai_api_key_configured=bool(refreshed_provider_resolution.openai_api_key),
+        effective_openai_api_key_source=refreshed_provider_resolution.openai_api_key_source,
+    )
 
 
 @router.post("/{project_id}/chat")

@@ -1,8 +1,26 @@
 export type RetrievalMode = "semantic" | "hybrid";
 
+export type ModelProvider = "openai" | "anthropic" | "ollama";
+
+export type CredentialSource = "project" | "global" | "environment" | "none";
+
+export type RuntimeModelOption = {
+  label: string;
+  value: string;
+  provider: ModelProvider;
+  enabled: boolean;
+};
+
+export type RuntimeModelCatalog = {
+  llm: RuntimeModelOption[];
+  embedding: RuntimeModelOption[];
+};
+
 export type RuntimeConfig = {
   default_llm_model: string;
   default_embedding_model: string;
+  preferred_llm_provider: ModelProvider;
+  preferred_embedding_provider: "openai" | "ollama";
   default_chunk_size: number;
   default_chunk_overlap: number;
   qdrant_hybrid_enabled: boolean;
@@ -11,6 +29,34 @@ export type RuntimeConfig = {
     openai: boolean;
     anthropic: boolean;
   };
+  model_catalog: RuntimeModelCatalog;
+};
+
+export type PlatformSettings = {
+  openai_api_key_configured: boolean;
+  openai_api_key_source: "global" | "environment" | "none";
+  secrets_storage_enabled: boolean;
+  default_openai_llm_model: string;
+  default_openai_embedding_model: string;
+};
+
+export type PlatformSettingsUpdatePayload = {
+  openai_api_key?: string | null;
+  clear_openai_api_key?: boolean;
+  default_openai_llm_model?: string;
+  default_openai_embedding_model?: string;
+};
+
+export type ProjectProviderSettings = {
+  project_id: string;
+  openai_api_key_override_configured: boolean;
+  effective_openai_api_key_configured: boolean;
+  effective_openai_api_key_source: CredentialSource;
+};
+
+export type ProjectProviderSettingsUpdatePayload = {
+  openai_api_key?: string | null;
+  clear_openai_api_key?: boolean;
 };
 
 export type Project = {

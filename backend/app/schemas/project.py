@@ -13,8 +13,8 @@ class ProjectCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     chunk_size: int = Field(default=settings.default_chunk_size, ge=100, le=4000)
     chunk_overlap: int = Field(default=settings.default_chunk_overlap, ge=0, le=1000)
-    embedding_model: str = Field(default=settings.default_project_embedding_model)
-    llm_model: str = Field(default=settings.default_project_llm_model)
+    embedding_model: str | None = None
+    llm_model: str | None = None
 
     @model_validator(mode="after")
     def validate_chunk_settings(self) -> "ProjectCreate":

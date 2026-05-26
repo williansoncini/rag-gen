@@ -11,6 +11,7 @@ from app.core.database import SessionLocal
 from app.models.document_file import DocumentFile, DocumentStatus
 from app.models.project import Project
 from app.services.providers import get_embedding_model, infer_embedding_dimension
+from app.services.provider_settings import resolve_provider_context
 from app.services.qdrant import delete_collection_if_exists, ensure_collection, get_vector_store
 from app.services.unstructured_client import partition_document
 
@@ -89,7 +90,8 @@ def ingest_document_file(document_file_id: str) -> None:
             )
             nodes = splitter.get_nodes_from_documents(documents)
 
-            embed_model = get_embedding_model(project.embedding_model)
+            provider_resolution = resolve_provider_context(db, project)
+            embed_model = get_embedding_model(project.embedding_model, provider_resolution)
             ensure_collection(
                 collection_name=project.qdrant_collection_name,
                 vector_size=infer_embedding_dimension(embed_model),

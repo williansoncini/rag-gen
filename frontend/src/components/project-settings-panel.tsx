@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, RefreshCcw, Save } from "lucide-react";
+import { Cloud, KeyRound, RefreshCcw, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,15 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { EMBEDDING_MODEL_OPTIONS, LLM_MODEL_OPTIONS, reindexProject, updateProject } from "@/lib/api";
-import type { Project, RuntimeConfig } from "@/types";
+import { getRuntimeModelCatalog, reindexProject, updateProject, updateProjectProviderSettings } from "@/lib/api";
+import type { Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
 type ProjectSettingsPanelProps = {
   project: Project;
   runtimeConfig: RuntimeConfig | null;
+  providerSettings: ProjectProviderSettings | null;
   onUpdated: (project: Project) => void;
+  onProviderSettingsUpdated: (settings: ProjectProviderSettings) => void;
 };
 
 type ProjectSettingsFormState = {
@@ -26,6 +28,19 @@ type ProjectSettingsFormState = {
   llm_model: string;
   embedding_model: string;
 };
+
+const PROVIDER_LABELS = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  ollama: "Ollama",
+} as const;
+
+const SOURCE_LABELS = {
+  project: "Projeto",
+  global: "Global",
+  environment: "Ambiente",
+  none: "Nao configurada",
+} as const;
 
 function buildFormState(project: Project): ProjectSettingsFormState {
   return {
@@ -37,17 +52,34 @@ function buildFormState(project: Project): ProjectSettingsFormState {
   };
 }
 
-export function ProjectSettingsPanel({ project, runtimeConfig, onUpdated }: ProjectSettingsPanelProps) {
+export function ProjectSettingsPanel({
+  project,
+  runtimeConfig,
+  providerSettings,
+  onUpdated,
+  onProviderSettingsUpdated,
+}: ProjectSettingsPanelProps) {
   const [form, setForm] = useState<ProjectSettingsFormState>(() => buildFormState(project));
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isReindexing, setIsReindexing] = useState(false);
+  const [projectOpenAiKey, setProjectOpenAiKey] = useState("");
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const [providerMessage, setProviderMessage] = useState<string | null>(null);
+  const [isSavingProviderKey, setIsSavingProviderKey] = useState(false);
+  const modelCatalog = getRuntimeModelCatalog(runtimeConfig);
 
   useEffect(() => {
     setForm(buildFormState(project));
     setError(null);
   }, [project]);
+
+  useEffect(() => {
+    setProjectOpenAiKey("");
+    setProviderError(null);
+    setProviderMessage(null);
+  }, [project.id, providerSettings?.effective_openai_api_key_source]);
 
   function update<K extends keyof ProjectSettingsFormState>(key: K, value: ProjectSettingsFormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -106,6 +138,43 @@ export function ProjectSettingsPanel({ project, runtimeConfig, onUpdated }: Proj
       setError(reindexError instanceof Error ? reindexError.message : "Nao foi possivel iniciar a reindexacao.");
     } finally {
       setIsReindexing(false);
+    }
+  }
+
+  async function handleSaveProjectKey() {
+    setProviderError(null);
+    setProviderMessage(null);
+
+    try {
+      setIsSavingProviderKey(true);
+      const updatedSettings = await updateProjectProviderSettings(project.id, {
+        openai_api_key: projectOpenAiKey.trim() || undefined,
+      });
+      onProviderSettingsUpdated(updatedSettings);
+      setProjectOpenAiKey("");
+      setProviderMessage("Configuracao OpenAI do projeto atualizada.");
+    } catch (saveError) {
+      setProviderError(saveError instanceof Error ? saveError.message : "Nao foi possivel salvar a chave do projeto.");
+    } finally {
+      setIsSavingProviderKey(false);
+    }
+  }
+
+  async function handleClearProjectKey() {
+    setProviderError(null);
+    setProviderMessage(null);
+
+    try {
+      setIsSavingProviderKey(true);
+      const updatedSettings = await updateProjectProviderSettings(project.id, {
+        clear_openai_api_key: true,
+      });
+      onProviderSettingsUpdated(updatedSettings);
+      setProviderMessage("Override OpenAI do projeto removido.");
+    } catch (clearError) {
+      setProviderError(clearError instanceof Error ? clearError.message : "Nao foi possivel remover o override do projeto.");
+    } finally {
+      setIsSavingProviderKey(false);
     }
   }
 
@@ -179,11 +248,23 @@ export function ProjectSettingsPanel({ project, runtimeConfig, onUpdated }: Proj
                   <SelectValue placeholder="Selecione o modelo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {LLM_MODEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  {(["openai", "anthropic", "ollama"] as const).map((provider) => {
+                    const providerOptions = modelCatalog.llm.filter((option) => option.provider === provider);
+                    if (!providerOptions.length) {
+                      return null;
+                    }
+
+                    return (
+                      <SelectGroup key={provider}>
+                        <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
+                        {providerOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -195,14 +276,80 @@ export function ProjectSettingsPanel({ project, runtimeConfig, onUpdated }: Proj
                   <SelectValue placeholder="Selecione o modelo de embedding" />
                 </SelectTrigger>
                 <SelectContent>
-                  {EMBEDDING_MODEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  {(["openai", "ollama"] as const).map((provider) => {
+                    const providerOptions = modelCatalog.embedding.filter((option) => option.provider === provider);
+                    if (!providerOptions.length) {
+                      return null;
+                    }
+
+                    return (
+                      <SelectGroup key={provider}>
+                        <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
+                        {providerOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="grid gap-4 rounded-[1.3rem] border border-border/70 bg-background/70 p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">Override OpenAI por projeto</h3>
+                <p className="text-sm text-muted-foreground">
+                  Use apenas quando este workspace precisar de uma credencial diferente da configuracao global.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">Fonte efetiva {SOURCE_LABELS[providerSettings?.effective_openai_api_key_source ?? "none"]}</Badge>
+                <Badge variant="outline">Override {providerSettings?.openai_api_key_override_configured ? "ativo" : "desligado"}</Badge>
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="project-openai-key">OpenAI API Key do projeto</Label>
+              <Input
+                id="project-openai-key"
+                type="password"
+                value={projectOpenAiKey}
+                onChange={(event) => setProjectOpenAiKey(event.target.value)}
+                placeholder="Cole uma chave apenas para este projeto"
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-2 rounded-full border border-border/70 px-3 py-1">
+                  <KeyRound className="h-4 w-4" />
+                  Credencial efetiva {providerSettings?.effective_openai_api_key_configured ? "disponivel" : "ausente"}
+                </span>
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleClearProjectKey()}
+                  disabled={isSavingProviderKey || !providerSettings?.openai_api_key_override_configured}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Remover override
+                </Button>
+                <Button type="button" variant="outline" onClick={() => void handleSaveProjectKey()} disabled={isSavingProviderKey || !projectOpenAiKey.trim()}>
+                  <Save className="h-4 w-4" />
+                  {isSavingProviderKey ? "Salvando..." : "Salvar chave do projeto"}
+                </Button>
+              </div>
+            </div>
+
+            {providerMessage ? <p className="text-sm text-emerald-700">{providerMessage}</p> : null}
+            {providerError ? <p className="text-sm text-destructive">{providerError}</p> : null}
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

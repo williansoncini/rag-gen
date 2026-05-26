@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     default_chunk_overlap: int = Field(default=200, alias="DEFAULT_CHUNK_OVERLAP")
     openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
     anthropic_api_key: str | None = Field(default=None, alias="ANTHROPIC_API_KEY")
+    settings_encryption_key: str | None = Field(
+        default=None,
+        alias="SETTINGS_ENCRYPTION_KEY",
+    )
     allowed_origins_raw: str = Field(
         default="http://localhost:3000", alias="ALLOWED_ORIGINS"
     )

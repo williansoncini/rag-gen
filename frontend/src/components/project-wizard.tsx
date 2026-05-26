@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { EMBEDDING_MODEL_OPTIONS, LLM_MODEL_OPTIONS, createProject } from "@/lib/api";
+import { createProject, getRuntimeModelCatalog } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,9 +15,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project, ProjectCreatePayload, RuntimeConfig } from "@/types";
+
+const PROVIDER_LABELS = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  ollama: "Ollama",
+} as const;
 
 function buildInitialForm(runtimeConfig: RuntimeConfig | null): ProjectCreatePayload {
   return {
@@ -25,8 +31,8 @@ function buildInitialForm(runtimeConfig: RuntimeConfig | null): ProjectCreatePay
     description: "",
     chunk_size: runtimeConfig?.default_chunk_size ?? 1200,
     chunk_overlap: runtimeConfig?.default_chunk_overlap ?? 200,
-    llm_model: runtimeConfig?.default_llm_model ?? LLM_MODEL_OPTIONS[0].value,
-    embedding_model: runtimeConfig?.default_embedding_model ?? EMBEDDING_MODEL_OPTIONS[0].value,
+    llm_model: runtimeConfig?.default_llm_model ?? "openai/gpt-4o-mini",
+    embedding_model: runtimeConfig?.default_embedding_model ?? "openai/text-embedding-3-large",
   };
 }
 
@@ -41,6 +47,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
   const [form, setForm] = useState<ProjectCreatePayload>(() => buildInitialForm(runtimeConfig));
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const modelCatalog = getRuntimeModelCatalog(runtimeConfig);
 
   useEffect(() => {
     if (!open) {
@@ -161,11 +168,23 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
                   <SelectValue placeholder="Selecione o modelo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {LLM_MODEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  {(["openai", "anthropic", "ollama"] as const).map((provider) => {
+                    const providerOptions = modelCatalog.llm.filter((option) => option.provider === provider);
+                    if (!providerOptions.length) {
+                      return null;
+                    }
+
+                    return (
+                      <SelectGroup key={provider}>
+                        <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
+                        {providerOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -180,11 +199,23 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
                   <SelectValue placeholder="Selecione o modelo de embedding" />
                 </SelectTrigger>
                 <SelectContent>
-                  {EMBEDDING_MODEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  {(["openai", "ollama"] as const).map((provider) => {
+                    const providerOptions = modelCatalog.embedding.filter((option) => option.provider === provider);
+                    if (!providerOptions.length) {
+                      return null;
+                    }
+
+                    return (
+                      <SelectGroup key={provider}>
+                        <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
+                        {providerOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -200,7 +231,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
               </Badge>
               <Badge variant="outline">Ollama {runtimeConfig?.provider_availability.ollama ? "disponivel" : "nao configurado"}</Badge>
             </div>
-            Se houver `OPENAI_API_KEY`, o backend recomenda modelos cloud por padrao. Sem chave, o wizard cai para os modelos locais configurados no servidor.
+            Configure a OpenAI nas configuracoes da plataforma para deixar o pipeline em modo cloud-first. Os modelos locais continuam visiveis, mas ficam bloqueados ate o runtime local estar ativo.
           </div>
 
           <div className="rounded-[1.5rem] border border-border/70 bg-secondary/40 p-4 text-sm text-muted-foreground">
