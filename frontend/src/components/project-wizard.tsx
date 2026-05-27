@@ -223,7 +223,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
             </div>
           </div>
 
-          <div className="rounded-[1.5rem] border border-border/70 bg-secondary/40 p-4 text-sm text-muted-foreground">
+          <div className="rounded-md border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
             <div className="mb-3 flex flex-wrap gap-2">
               <Badge variant="outline">
                 OpenAI {runtimeConfig?.provider_availability.openai ? "pronto" : "sem chave"}
@@ -237,13 +237,13 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
           </div>
 
           {selectionReadiness.message ? (
-            <div className="rounded-[1.5rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
               <p className="font-medium text-foreground">A selecao atual ainda nao esta pronta</p>
               <p className="mt-1">{selectionReadiness.message}</p>
             </div>
           ) : null}
 
-          <div className="rounded-[1.5rem] border border-border/70 bg-secondary/40 p-4 text-sm text-muted-foreground">
+          <div className="rounded-md border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
             O endpoint publico sera gerado automaticamente apos a criacao do projeto e podera ser usado por sistemas externos.
           </div>
 

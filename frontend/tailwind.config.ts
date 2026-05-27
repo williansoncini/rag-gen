@@ -46,7 +46,6 @@ const config: Config = {
         ring: "hsl(var(--ring))",
       },
       borderRadius: {
-        xl: "1.25rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
@@ -54,12 +53,6 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-space-grotesk)", ...defaultTheme.fontFamily.sans],
         mono: ["var(--font-ibm-plex-mono)", ...defaultTheme.fontFamily.mono],
-      },
-      boxShadow: {
-        soft: "0 25px 80px -36px rgba(24, 44, 68, 0.45)",
-      },
-      backgroundImage: {
-        grid: "linear-gradient(to right, rgba(20, 42, 58, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 42, 58, 0.08) 1px, transparent 1px)",
       },
     },
   },

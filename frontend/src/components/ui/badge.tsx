@@ -4,14 +4,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium uppercase tracking-[0.2em]",
+  "inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em]",
   {
     variants: {
       variant: {
         default: "bg-primary/15 text-primary",
         secondary: "bg-secondary text-secondary-foreground",
-        success: "bg-emerald-500/15 text-emerald-700",
-        warning: "bg-amber-500/15 text-amber-700",
+        success: "bg-emerald-500/15 text-emerald-500",
+        warning: "bg-amber-500/15 text-amber-500",
         destructive: "bg-destructive/15 text-destructive",
         outline: "border border-border text-foreground",
       },

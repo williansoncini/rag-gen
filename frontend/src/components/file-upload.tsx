@@ -82,7 +82,7 @@ export function FileUpload({ project, runtimeConfig, providerSettings, files, on
   }
 
   return (
-    <Card className="glass-mesh border-white/70">
+    <Card>
       <CardHeader>
         <CardTitle>Ingestion Area</CardTitle>
         <CardDescription>Arraste PDFs, TXT ou Markdown e acompanhe o processamento no backend.</CardDescription>
@@ -90,7 +90,7 @@ export function FileUpload({ project, runtimeConfig, providerSettings, files, on
 
       <CardContent className="grid gap-5">
         {uploadBlocked ? (
-          <div className="rounded-[1.4rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
             <p className="font-medium text-foreground">Upload bloqueado ate o projeto ficar pronto</p>
             <p className="mt-1">{readiness.message}</p>
           </div>
@@ -129,7 +129,7 @@ export function FileUpload({ project, runtimeConfig, providerSettings, files, on
         </label>
 
         {queuedFiles.length > 0 ? (
-          <div className="rounded-[1.4rem] border border-border/70 bg-background/70 p-4">
+          <div className="rounded-md border border-border bg-background/40 p-4">
             <div className="mb-3 flex items-center justify-between gap-4">
               <p className="text-sm font-medium">Fila pronta para upload</p>
               <Button disabled={isPending || uploadBlocked} onClick={handleUpload} size="sm">
@@ -147,7 +147,7 @@ export function FileUpload({ project, runtimeConfig, providerSettings, files, on
           </div>
         ) : null}
 
-        <div className="grid gap-3 rounded-[1.4rem] border border-border/70 bg-background/70 p-4">
+        <div className="grid gap-3 rounded-md border border-border bg-background/40 p-4">
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="font-medium">Processamento dos documentos</span>
             <span className="text-muted-foreground">

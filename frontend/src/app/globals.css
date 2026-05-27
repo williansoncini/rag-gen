@@ -3,27 +3,50 @@
 @tailwind utilities;
 
 @layer base {
+  /* Dark is the default. Light is opt-in via class="light" on <html>. */
   :root {
-    --background: 42 46% 96%;
-    --foreground: 210 28% 15%;
-    --card: 0 0% 100%;
-    --card-foreground: 210 28% 15%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 210 28% 15%;
-    --primary: 188 88% 30%;
-    --primary-foreground: 45 100% 97%;
-    --secondary: 35 68% 90%;
-    --secondary-foreground: 210 28% 18%;
-    --muted: 39 34% 92%;
-    --muted-foreground: 212 16% 40%;
-    --accent: 17 91% 61%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 52%;
+    --background: 222 24% 7%;
+    --foreground: 210 20% 96%;
+    --card: 222 22% 10%;
+    --card-foreground: 210 20% 96%;
+    --popover: 222 22% 10%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 158 72% 48%;
+    --primary-foreground: 222 28% 8%;
+    --secondary: 222 18% 16%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 222 18% 14%;
+    --muted-foreground: 215 14% 65%;
+    --accent: 158 72% 48%;
+    --accent-foreground: 222 28% 8%;
+    --destructive: 0 70% 58%;
     --destructive-foreground: 0 0% 100%;
-    --border: 211 24% 83%;
-    --input: 211 24% 83%;
-    --ring: 188 88% 30%;
-    --radius: 1.25rem;
+    --border: 222 14% 18%;
+    --input: 222 14% 18%;
+    --ring: 158 72% 48%;
+    --radius: 0.625rem;
+  }
+
+  .light {
+    --background: 210 28% 97%;
+    --foreground: 222 28% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 28% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 28% 12%;
+    --primary: 158 76% 32%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 24% 92%;
+    --secondary-foreground: 222 28% 18%;
+    --muted: 210 24% 94%;
+    --muted-foreground: 215 18% 42%;
+    --accent: 158 76% 32%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 70% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 215 18% 86%;
+    --input: 215 18% 86%;
+    --ring: 158 76% 32%;
   }
 
   * {
@@ -36,35 +59,9 @@
 
   body {
     @apply min-h-screen bg-background font-sans text-foreground antialiased;
-    background-image:
-      radial-gradient(circle at 0% 0%, rgba(250, 120, 83, 0.2), transparent 35%),
-      radial-gradient(circle at 95% 10%, rgba(15, 123, 127, 0.18), transparent 30%),
-      radial-gradient(circle at 80% 100%, rgba(245, 188, 76, 0.18), transparent 22%),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.84)),
-      linear-gradient(to right, rgba(21, 53, 71, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(21, 53, 71, 0.07) 1px, transparent 1px);
-    background-size: auto, auto, auto, auto, 32px 32px, 32px 32px;
   }
 
   ::selection {
-    background: hsla(var(--primary), 0.22);
-  }
-}
-
-@layer components {
-  .hero-orb {
-    position: absolute;
-    inset: auto;
-    pointer-events: none;
-    border-radius: 9999px;
-    filter: blur(32px);
-    opacity: 0.6;
-  }
-
-  .glass-mesh {
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58)),
-      rgba(255, 255, 255, 0.5);
-    backdrop-filter: blur(20px);
+    background: hsla(var(--primary), 0.28);
   }
 }

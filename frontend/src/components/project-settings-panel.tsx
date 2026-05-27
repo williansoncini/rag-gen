@@ -194,7 +194,7 @@ export function ProjectSettingsPanel({
   }
 
   return (
-    <Card className="glass-mesh border-white/70 xl:col-span-2">
+    <Card className="xl:col-span-2">
       <CardHeader>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -210,7 +210,7 @@ export function ProjectSettingsPanel({
 
       <CardContent>
         <form className="grid gap-5" onSubmit={handleSave}>
-          <div className="rounded-[1.3rem] border border-border/70 bg-background/70 p-4 text-sm text-muted-foreground">
+          <div className="rounded-md border border-border bg-background/40 p-4 text-sm text-muted-foreground">
             <div className="mb-3 flex flex-wrap gap-2">
               <Badge variant="outline">OpenAI {providerAvailability.openai ? "pronto" : "sem chave"}</Badge>
               <Badge variant="outline">Anthropic {providerAvailability.anthropic ? "pronto" : "sem chave"}</Badge>
@@ -220,7 +220,7 @@ export function ProjectSettingsPanel({
           </div>
 
           {readinessMessage ? (
-            <div className="rounded-[1.3rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
               <p className="font-medium text-foreground">
                 {selectionReadiness.ready ? "O projeto atual ainda nao esta pronto" : "A configuracao atual ainda nao esta pronta"}
               </p>
@@ -322,7 +322,7 @@ export function ProjectSettingsPanel({
             </div>
           </div>
 
-          <div className="grid gap-4 rounded-[1.3rem] border border-border/70 bg-background/70 p-4">
+          <div className="grid gap-4 rounded-md border border-border bg-background/40 p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Override OpenAI por projeto</h3>

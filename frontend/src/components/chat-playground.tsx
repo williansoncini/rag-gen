@@ -140,7 +140,7 @@ export function ChatPlayground({ project, runtimeConfig, providerSettings }: Cha
   }
 
   return (
-    <Card className="glass-mesh flex min-h-[42rem] flex-col border-white/70">
+    <Card className="flex min-h-[42rem] flex-col">
       <CardHeader>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -193,7 +193,7 @@ export function ChatPlayground({ project, runtimeConfig, providerSettings }: Cha
 
       <CardContent className="flex flex-1 flex-col gap-4">
         {!readiness.ready ? (
-          <div className="rounded-[1.4rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
             <p className="font-medium text-foreground">Playground aguardando configuracao do provider</p>
             <p className="mt-1">{readiness.message}</p>
           </div>
@@ -201,7 +201,7 @@ export function ChatPlayground({ project, runtimeConfig, providerSettings }: Cha
 
         <div
           ref={viewportRef}
-          className="flex-1 space-y-4 overflow-y-auto rounded-[1.5rem] border border-border/70 bg-background/70 p-4"
+          className="flex-1 space-y-4 overflow-y-auto rounded-md border border-border bg-background/40 p-4"
         >
           {messages.length === 0 ? (
             <div className="flex h-full min-h-64 flex-col items-center justify-center gap-4 text-center">
@@ -241,7 +241,7 @@ export function ChatPlayground({ project, runtimeConfig, providerSettings }: Cha
                   <p className="whitespace-pre-wrap">{message.content || (isStreaming ? "Pensando..." : "")}</p>
 
                   {message.sources && message.sources.length > 0 ? (
-                    <div className="mt-4 grid gap-2 rounded-[1.25rem] bg-background/70 p-3 text-foreground">
+                    <div className="mt-4 grid gap-2 rounded-md bg-background/40 p-3 text-foreground">
                       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Sources</p>
                       {message.sources.map((source: SourceCitation, index) => (
                         <div key={`${source.document_file_id ?? source.filename}-${index}`} className="rounded-xl border border-border/70 bg-card px-3 py-3">
@@ -263,7 +263,7 @@ export function ChatPlayground({ project, runtimeConfig, providerSettings }: Cha
                   ) : null}
 
                   {message.debug ? (
-                    <details className="mt-4 rounded-[1.25rem] border border-border/70 bg-background/70 p-3 text-foreground">
+                    <details className="mt-4 rounded-md border border-border bg-background/40 p-3 text-foreground">
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                         <span className="inline-flex items-center gap-2">
                           <Bug className="h-4 w-4" />

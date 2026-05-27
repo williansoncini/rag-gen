@@ -91,7 +91,7 @@ export function PlatformSettingsPanel({ runtimeConfig, platformSettings, onUpdat
   }
 
   return (
-    <Card className="glass-mesh border-white/70">
+    <Card>
       <CardHeader>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -108,13 +108,13 @@ export function PlatformSettingsPanel({ runtimeConfig, platformSettings, onUpdat
       <CardContent>
         <form className="grid gap-5" onSubmit={handleSave}>
           {runtimeConfig?.onboarding_required ? (
-            <div className="rounded-[1.3rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
               <p className="font-medium text-foreground">Onboarding inicial pendente</p>
               <p className="mt-1">{runtimeConfig.onboarding_message}</p>
             </div>
           ) : null}
 
-          <div className="rounded-[1.3rem] border border-border/70 bg-background/70 p-4 text-sm text-muted-foreground">
+          <div className="rounded-md border border-border bg-background/40 p-4 text-sm text-muted-foreground">
             <div className="mb-3 flex flex-wrap gap-2">
               <Badge variant="outline">OpenAI {runtimeConfig?.provider_availability.openai ? "pronto" : "configurar"}</Badge>
               <Badge variant="outline">Anthropic {runtimeConfig?.provider_availability.anthropic ? "pronto" : "secundario"}</Badge>
@@ -124,7 +124,7 @@ export function PlatformSettingsPanel({ runtimeConfig, platformSettings, onUpdat
           </div>
 
           {!platformSettings?.secrets_storage_enabled ? (
-            <div className="rounded-[1.3rem] border border-amber-300/60 bg-amber-50/80 p-4 text-sm text-amber-900">
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-300">
               Defina <strong>SETTINGS_ENCRYPTION_KEY</strong> no backend para salvar chaves pela interface. Sem isso, a plataforma ainda pode usar OPENAI_API_KEY via variavel de ambiente.
             </div>
           ) : null}
