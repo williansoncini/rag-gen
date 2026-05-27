@@ -20,6 +20,9 @@ def runtime_config(db: DatabaseSession) -> RuntimeConfigRead:
     return RuntimeConfigRead(
         default_llm_model=provider_resolution.default_llm_model,
         default_embedding_model=provider_resolution.default_embedding_model,
+        openai_ready=provider_resolution.openai_ready,
+        onboarding_required=provider_resolution.onboarding_required,
+        onboarding_message=provider_resolution.onboarding_message,
         preferred_llm_provider=provider_resolution.preferred_llm_provider,
         preferred_embedding_provider=provider_resolution.preferred_embedding_provider,
         default_chunk_size=settings.default_chunk_size,

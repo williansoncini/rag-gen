@@ -16,6 +16,9 @@ class RuntimeModelCatalogRead(BaseModel):
 class RuntimeConfigRead(BaseModel):
     default_llm_model: str
     default_embedding_model: str
+    openai_ready: bool
+    onboarding_required: bool
+    onboarding_message: str | None = None
     preferred_llm_provider: str
     preferred_embedding_provider: str
     default_chunk_size: int

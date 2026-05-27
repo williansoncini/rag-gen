@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
-import { ChevronLeft, KeyRound, RefreshCcw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Activity, ChevronLeft, Download, KeyRound, RefreshCcw } from "lucide-react";
 
 import { ChatPlayground } from "@/components/chat-playground";
 import { FileUpload } from "@/components/file-upload";
 import { ProjectSettingsPanel } from "@/components/project-settings-panel";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getProject, getProjectProviderSettings, getPublicQueryEndpoint, getRuntimeConfig, listProjectFiles } from "@/lib/api";
+import { getProject, getProjectExportUrl, getProjectProviderSettings, getPublicQueryEndpoint, getRuntimeConfig, listProjectFiles } from "@/lib/api";
 import type { DocumentFile, Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
 type ProjectWorkspaceProps = {
@@ -25,11 +25,11 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshFiles = useEffectEvent(async () => {
+  const refreshFiles = useCallback(async () => {
     setFiles(await listProjectFiles(projectId));
-  });
+  }, [projectId]);
 
-  const refresh = useEffectEvent(async () => {
+  const refresh = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -48,11 +48,11 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
     } finally {
       setLoading(false);
     }
-  });
+  }, [projectId]);
 
   useEffect(() => {
     void refresh();
-  }, [projectId]);
+  }, [refresh]);
 
   useEffect(() => {
     if (!files.some((file) => file.status === "PROCESSING")) {
@@ -64,7 +64,7 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
     }, 2500);
 
     return () => window.clearInterval(interval);
-  }, [files, projectId]);
+  }, [files, refreshFiles]);
 
   if (loading) {
     return (
@@ -104,10 +104,24 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
             </div>
           </div>
 
-          <Button variant="outline" onClick={() => void refresh()}>
-            <RefreshCcw className="h-4 w-4" />
-            Atualizar dados
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/runs?projectId=${project.id}`} className={buttonVariants({ variant: "outline" })}>
+              <Activity className="h-4 w-4" />
+              Runs
+            </Link>
+            <a
+              href={getProjectExportUrl(project.id, { includeFiles: false })}
+              className={buttonVariants({ variant: "outline" })}
+              title="Baixar zip com config, documentos, chunks e runs"
+            >
+              <Download className="h-4 w-4" />
+              Export
+            </a>
+            <Button variant="outline" onClick={() => void refresh()}>
+              <RefreshCcw className="h-4 w-4" />
+              Atualizar dados
+            </Button>
+          </div>
         </div>
 
         <section className="grid gap-4 xl:grid-cols-3">
@@ -137,8 +151,18 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
         </section>
 
         <section className="grid gap-6 xl:grid-cols-[0.92fr_1.08fr]">
-          <FileUpload projectId={projectId} files={files} onUploaded={refreshFiles} />
-          <ChatPlayground project={project} />
+          <FileUpload
+            project={project}
+            runtimeConfig={runtimeConfig}
+            providerSettings={providerSettings}
+            files={files}
+            onUploaded={refreshFiles}
+          />
+          <ChatPlayground
+            project={project}
+            runtimeConfig={runtimeConfig}
+            providerSettings={providerSettings}
+          />
         </section>
       </div>
     </main>

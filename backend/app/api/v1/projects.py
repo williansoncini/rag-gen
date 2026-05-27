@@ -3,11 +3,17 @@ import uuid
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import select
 
-from app.api.deps import DatabaseSession, get_project_or_404
+from app.api.deps import (
+    DatabaseSession,
+    get_project_or_404,
+    resolve_provider_context_for_models,
+    validate_model_selection_or_400,
+    validate_project_runtime_or_400,
+)
 from app.core.config import get_settings
 from app.core.security import build_qdrant_collection_name, generate_public_api_key
 from app.models.document_file import DocumentFile
@@ -17,8 +23,8 @@ from app.schemas.document_file import DocumentFileRead
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectReindexResponse, ProjectUpdate
 from app.schemas.settings import ProjectProviderSettingsRead, ProjectProviderSettingsUpdate
 from app.services.chat import stream_chat_response
+from app.services.export import build_project_export
 from app.services.ingestion import ingest_document_file, reindex_project_documents
-from app.services.providers import validate_model_selection
 from app.services.provider_settings import (
     project_has_openai_override,
     resolve_provider_context,
@@ -36,14 +42,11 @@ def list_projects(db: DatabaseSession) -> list[Project]:
 
 @router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
 def create_project(payload: ProjectCreate, db: DatabaseSession) -> Project:
-    provider_resolution = resolve_provider_context(db, probe_ollama=True)
-    llm_model = payload.llm_model or provider_resolution.default_llm_model
-    embedding_model = payload.embedding_model or provider_resolution.default_embedding_model
-
-    try:
-        validate_model_selection(llm_model, embedding_model, provider_resolution)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    base_provider_resolution = resolve_provider_context(db)
+    llm_model = payload.llm_model or base_provider_resolution.default_llm_model
+    embedding_model = payload.embedding_model or base_provider_resolution.default_embedding_model
+    provider_resolution = resolve_provider_context_for_models(db, llm_model, embedding_model)
+    validate_model_selection_or_400(llm_model, embedding_model, provider_resolution)
 
     project_id = uuid.uuid4()
     project = Project(
@@ -77,14 +80,17 @@ def update_project(project_id: UUID, payload: ProjectUpdate, db: DatabaseSession
 
     next_llm_model = changes.get("llm_model", project.llm_model)
     next_embedding_model = changes.get("embedding_model", project.embedding_model)
-    try:
-        validate_model_selection(
-            next_llm_model,
-            next_embedding_model,
-            resolve_provider_context(db, project, probe_ollama=True),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    provider_resolution = resolve_provider_context_for_models(
+        db,
+        next_llm_model,
+        next_embedding_model,
+        project,
+    )
+    validate_model_selection_or_400(
+        next_llm_model,
+        next_embedding_model,
+        provider_resolution,
+    )
 
     for field, value in changes.items():
         setattr(project, field, value)
@@ -113,6 +119,7 @@ def upload_project_files(
 ) -> list[DocumentFile]:
     settings = get_settings()
     project = get_project_or_404(db, project_id)
+    validate_project_runtime_or_400(db, project)
 
     if not files:
         raise HTTPException(status_code=400, detail="At least one file is required")
@@ -171,20 +178,42 @@ def list_project_files(project_id: UUID, db: DatabaseSession) -> list[DocumentFi
 )
 def reindex_project(project_id: UUID, background_tasks: BackgroundTasks, db: DatabaseSession) -> ProjectReindexResponse:
     project = get_project_or_404(db, project_id)
-    try:
-        validate_model_selection(
-            project.llm_model,
-            project.embedding_model,
-            resolve_provider_context(db, project, probe_ollama=True),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    validate_project_runtime_or_400(db, project)
 
     queued_files = len(
         db.scalars(select(DocumentFile.id).where(DocumentFile.project_id == project.id)).all()
     )
     background_tasks.add_task(reindex_project_documents, str(project.id))
     return ProjectReindexResponse(status="queued", queued_files=queued_files)
+
+
+@router.post(
+    "/{project_id}/files/{file_id}/reindex",
+    response_model=ProjectReindexResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def reindex_project_file(
+    project_id: UUID,
+    file_id: UUID,
+    background_tasks: BackgroundTasks,
+    db: DatabaseSession,
+) -> ProjectReindexResponse:
+    """Re-run ingestion for a single document, useful to regenerate the
+    ``chunks`` artifact on uploads ingested before the observability layer."""
+    project = get_project_or_404(db, project_id)
+    validate_project_runtime_or_400(db, project)
+
+    record = db.scalar(
+        select(DocumentFile).where(
+            DocumentFile.id == file_id,
+            DocumentFile.project_id == project.id,
+        )
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="Document not found in this project")
+
+    background_tasks.add_task(ingest_document_file, str(record.id))
+    return ProjectReindexResponse(status="queued", queued_files=1)
 
 
 @router.get("/{project_id}/provider-settings", response_model=ProjectProviderSettingsRead)
@@ -214,8 +243,15 @@ def update_project_provider_settings(
             openai_api_key=payload.openai_api_key,
             clear_openai_api_key=payload.clear_openai_api_key,
         )
-        provider_resolution = resolve_provider_context(db, project, probe_ollama=True)
-        validate_model_selection(project.llm_model, project.embedding_model, provider_resolution)
+        provider_resolution = resolve_provider_context_for_models(
+            db,
+            project.llm_model,
+            project.embedding_model,
+            project,
+        )
+        validate_model_selection_or_400(project.llm_model, project.embedding_model, provider_resolution)
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -231,6 +267,7 @@ def update_project_provider_settings(
 @router.post("/{project_id}/chat")
 def chat_with_project(project_id: UUID, payload: ChatRequest, db: DatabaseSession) -> StreamingResponse:
     project = get_project_or_404(db, project_id)
+    validate_project_runtime_or_400(db, project)
     stream = stream_chat_response(db=db, project=project, request=payload)
     return StreamingResponse(
         stream,
@@ -238,5 +275,33 @@ def chat_with_project(project_id: UUID, payload: ChatRequest, db: DatabaseSessio
         headers={
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/{project_id}/export")
+def export_project(
+    project_id: UUID,
+    db: DatabaseSession,
+    include_files: bool = Query(False, description="Include raw uploaded files in the bundle"),
+    include_runs: bool = Query(True, description="Include run timeline and artifacts"),
+    run_limit: int = Query(200, ge=1, le=2000, description="Maximum runs to include"),
+) -> Response:
+    project = get_project_or_404(db, project_id)
+    payload = build_project_export(
+        db,
+        project,
+        include_files=include_files,
+        include_runs=include_runs,
+        run_limit=run_limit,
+    )
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "-" for c in project.name).strip("-") or "project"
+    filename = f"{safe_name}-{project.id}.zip"
+    return Response(
+        content=payload,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Length": str(len(payload)),
         },
     )

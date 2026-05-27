@@ -14,6 +14,11 @@ from app.models.project_provider_config import ProjectProviderConfig
 CredentialSource = Literal["project", "global", "environment", "none"]
 ProviderName = Literal["openai", "anthropic", "ollama"]
 
+OPENAI_ONBOARDING_MESSAGE = (
+    "Configure an OpenAI API key in the platform settings or project settings to use the default "
+    "cloud pipeline. Ollama remains optional and must be selected explicitly."
+)
+
 LLM_MODEL_CATALOG: tuple[dict[str, str], ...] = (
     {
         "label": "gpt-4o-mini via OpenAI",
@@ -76,6 +81,9 @@ class ProviderResolution:
     provider_availability: dict[str, bool]
     default_llm_model: str
     default_embedding_model: str
+    openai_ready: bool
+    onboarding_required: bool
+    onboarding_message: str | None
     preferred_llm_provider: ProviderName
     preferred_embedding_provider: Literal["openai", "ollama"]
 
@@ -201,10 +209,17 @@ def resolve_provider_context(
         "ollama": ollama_available,
     }
 
-    default_llm_model = _select_default_llm_model(provider_availability, default_openai_llm_model)
+    openai_ready = provider_availability["openai"]
+    onboarding_required = not openai_ready and not provider_availability["ollama"]
+    default_llm_model = _select_default_llm_model(
+        default_openai_llm_model,
+        provider_availability=provider_availability,
+        default_local_llm_model=settings.default_local_llm_model,
+    )
     default_embedding_model = _select_default_embedding_model(
-        provider_availability,
         default_openai_embedding_model,
+        provider_availability=provider_availability,
+        default_local_embedding_model=settings.default_local_embedding_model,
     )
 
     return ProviderResolution(
@@ -216,6 +231,9 @@ def resolve_provider_context(
         provider_availability=provider_availability,
         default_llm_model=default_llm_model,
         default_embedding_model=default_embedding_model,
+        openai_ready=openai_ready,
+        onboarding_required=onboarding_required,
+        onboarding_message=_build_onboarding_message(onboarding_required),
         preferred_llm_provider=_select_preferred_llm_provider(provider_availability),
         preferred_embedding_provider=_select_preferred_embedding_provider(provider_availability),
     )
@@ -276,35 +294,39 @@ def _probe_ollama(base_url: str) -> bool:
     return response.is_success
 
 
-def _select_default_llm_model(provider_availability: dict[str, bool], default_openai_llm_model: str) -> str:
-    settings = get_settings()
-    if provider_availability["openai"]:
+def _select_default_llm_model(
+    default_openai_llm_model: str,
+    *,
+    provider_availability: dict[str, bool],
+    default_local_llm_model: str,
+) -> str:
+    if provider_availability.get("openai"):
         return default_openai_llm_model
-    if provider_availability["anthropic"]:
-        return settings.default_anthropic_llm_model
-    if provider_availability["ollama"]:
-        return settings.default_local_llm_model
+    if provider_availability.get("ollama"):
+        return default_local_llm_model
+    # No provider ready: keep OpenAI as the recommendation so the UI surfaces the
+    # "configure OpenAI key" onboarding instead of silently picking a model that
+    # would fail at runtime.
     return default_openai_llm_model
 
 
 def _select_default_embedding_model(
-    provider_availability: dict[str, bool],
     default_openai_embedding_model: str,
+    *,
+    provider_availability: dict[str, bool],
+    default_local_embedding_model: str,
 ) -> str:
-    settings = get_settings()
-    if provider_availability["openai"]:
+    if provider_availability.get("openai"):
         return default_openai_embedding_model
-    if provider_availability["ollama"]:
-        return settings.default_local_embedding_model
+    if provider_availability.get("ollama"):
+        return default_local_embedding_model
     return default_openai_embedding_model
 
 
 def _select_preferred_llm_provider(provider_availability: dict[str, bool]) -> ProviderName:
-    if provider_availability["openai"]:
+    if provider_availability.get("openai"):
         return "openai"
-    if provider_availability["anthropic"]:
-        return "anthropic"
-    if provider_availability["ollama"]:
+    if provider_availability.get("ollama"):
         return "ollama"
     return "openai"
 
@@ -312,8 +334,14 @@ def _select_preferred_llm_provider(provider_availability: dict[str, bool]) -> Pr
 def _select_preferred_embedding_provider(
     provider_availability: dict[str, bool],
 ) -> Literal["openai", "ollama"]:
-    if provider_availability["openai"]:
+    if provider_availability.get("openai"):
         return "openai"
-    if provider_availability["ollama"]:
+    if provider_availability.get("ollama"):
         return "ollama"
     return "openai"
+
+
+def _build_onboarding_message(onboarding_required: bool) -> str | None:
+    if onboarding_required:
+        return OPENAI_ONBOARDING_MESSAGE
+    return None

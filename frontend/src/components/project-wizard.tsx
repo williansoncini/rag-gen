@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getModelSelectionReadiness } from "@/lib/utils";
 import type { Project, ProjectCreatePayload, RuntimeConfig } from "@/types";
 
 const PROVIDER_LABELS = {
@@ -48,6 +49,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const modelCatalog = getRuntimeModelCatalog(runtimeConfig);
+  const selectionReadiness = getModelSelectionReadiness(form.llm_model, form.embedding_model, runtimeConfig);
 
   useEffect(() => {
     if (!open) {
@@ -108,7 +110,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
         <DialogHeader>
           <DialogTitle>Novo Projeto de RAG</DialogTitle>
           <DialogDescription>
-            Configure chunking, selecione provedores e gere uma knowledge base pronta para ingestao.
+            Comece com o pipeline OpenAI-first e so troque de provider quando realmente precisar de um runtime alternativo.
           </DialogDescription>
         </DialogHeader>
 
@@ -234,6 +236,13 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
             Configure a OpenAI nas configuracoes da plataforma para deixar o pipeline em modo cloud-first. Os modelos locais continuam visiveis, mas ficam bloqueados ate o runtime local estar ativo.
           </div>
 
+          {selectionReadiness.message ? (
+            <div className="rounded-[1.5rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+              <p className="font-medium text-foreground">A selecao atual ainda nao esta pronta</p>
+              <p className="mt-1">{selectionReadiness.message}</p>
+            </div>
+          ) : null}
+
           <div className="rounded-[1.5rem] border border-border/70 bg-secondary/40 p-4 text-sm text-muted-foreground">
             O endpoint publico sera gerado automaticamente apos a criacao do projeto e podera ser usado por sistemas externos.
           </div>
@@ -244,7 +253,7 @@ export function ProjectWizard({ open, onOpenChange, onCreated, runtimeConfig }: 
             <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || !selectionReadiness.ready}>
               {isPending ? "Criando..." : "Criar projeto"}
             </Button>
           </DialogFooter>

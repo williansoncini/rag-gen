@@ -107,6 +107,13 @@ export function PlatformSettingsPanel({ runtimeConfig, platformSettings, onUpdat
 
       <CardContent>
         <form className="grid gap-5" onSubmit={handleSave}>
+          {runtimeConfig?.onboarding_required ? (
+            <div className="rounded-[1.3rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+              <p className="font-medium text-foreground">Onboarding inicial pendente</p>
+              <p className="mt-1">{runtimeConfig.onboarding_message}</p>
+            </div>
+          ) : null}
+
           <div className="rounded-[1.3rem] border border-border/70 bg-background/70 p-4 text-sm text-muted-foreground">
             <div className="mb-3 flex flex-wrap gap-2">
               <Badge variant="outline">OpenAI {runtimeConfig?.provider_availability.openai ? "pronto" : "configurar"}</Badge>

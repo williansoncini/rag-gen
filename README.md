@@ -31,8 +31,8 @@ Plataforma web self-hosted para criacao de multiplos projetos de RAG, com ingest
 3. O retriever executa busca semantica ou, quando habilitada, busca hibrida, usando um pool maior de candidatos.
 4. O backend deduplica chunks repetidos, reranqueia por relevancia lexical + semantica e descarta contexto fraco.
 5. O backend envia apenas o contexto selecionado para o LLM configurado para aquele projeto, usando override por projeto quando existir e a configuracao global como padrao.
-6. A resposta volta em streaming SSE com eventos de `token`, `sources` e `done`.
-7. O frontend renderiza os tokens em tempo real e mostra as citacoes ao final.
+6. A resposta volta em streaming SSE com eventos de `meta`, `debug`, `token`, `sources` e `done`.
+7. O frontend renderiza os tokens em tempo real, mostra as citacoes ao final e disponibiliza um painel de diagnostico do retrieval por resposta.
 
 ## Estrutura
 
@@ -120,7 +120,15 @@ Se preferir manter o Ollama fora do Compose, ajuste `OLLAMA_BASE_URL` para o end
 - Cada projeto inclui um override opcional de chave OpenAI em `Configuracoes do indice`.
 - O chunking padrao foi ajustado para `1200 / 200`.
 - O retrieval agora usa pool maior de candidatos, dedupe de chunks repetidos, filtro de relevancia e resposta explicita quando faltar evidencia.
+- O playground inclui um painel de diagnostico com query terms, scores semanticos/lexicais, candidatos descartados, motivo de fallback e JSON copiavel para depuracao.
 - Se voce trocar `embedding_model`, `chunk_size` ou `chunk_overlap`, salve as configuracoes do projeto e rode reindexacao para reaplicar nos arquivos ja ingeridos.
+
+## Open source readiness
+
+- Use `.env.example` como base e nunca publique `.env` real com segredos.
+- Antes de abrir o repositorio, escolha e adicione uma `LICENSE` adequada ao modelo de distribuicao que voce quer seguir.
+- O projeto inclui guias iniciais em `CONTRIBUTING.md` e `SECURITY.md` para facilitar contribuicoes externas e reporte responsavel de vulnerabilidades.
+- Se for expor a API publicamente, revise rate limiting, rotacao de chaves de projeto e politicas de observabilidade antes do deploy.
 
 ## Endpoints principais
 
@@ -159,4 +167,9 @@ curl -X POST http://localhost:8001/api/v1/query/SEU_PROJECT_API_KEY \
 - A configuracao persistida da OpenAI usa `SETTINGS_ENCRYPTION_KEY` para criptografar credenciais salvas no banco.
 - O modo `hybrid` no frontend depende de `QDRANT_ENABLE_HYBRID=true` e de configuracao correspondente no backend/Qdrant.
 - Anthropic foi suportado para chat. Para embeddings, o template cobre Ollama e OpenAI, pois Anthropic nao oferece embeddings equivalentes no fluxo deste scaffold.
-- O playground e o workspace permitem alterar `top_k`, atualizar modelos, trocar a credencial OpenAI por projeto e disparar reindexacao sem sair da interface.
+- O playground e o workspace permitem alterar `top_k`, atualizar modelos, trocar a credencial OpenAI por projeto, inspecionar o debug do retrieval e disparar reindexacao sem sair da interface.
+
+## Colaboracao e seguranca
+
+- Guia de contribuicao: `CONTRIBUTING.md`
+- Reporte responsavel de vulnerabilidades: `SECURITY.md`

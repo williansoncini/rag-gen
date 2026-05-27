@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Database, Files, MessageSquareMore, Plus } from "lucide-react";
+import { Activity, Database, Files, MessageSquareMore, Plus } from "lucide-react";
 
 import { PlatformSettingsPanel } from "@/components/platform-settings-panel";
 import { ProjectCard } from "@/components/project-card";
 import { ProjectWizard } from "@/components/project-wizard";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getPlatformSettings, getRuntimeConfig, listProjects } from "@/lib/api";
 import type { PlatformSettings, Project, RuntimeConfig } from "@/types";
@@ -71,6 +72,10 @@ export function DashboardPage() {
                 <Button size="lg" variant="outline" onClick={() => void refreshProjects()}>
                   Recarregar dashboard
                 </Button>
+                <Link href="/runs" className={buttonVariants({ size: "lg", variant: "outline" })}>
+                  <Activity className="h-4 w-4" />
+                  Runs &amp; logs
+                </Link>
               </div>
             </CardContent>
           </Card>

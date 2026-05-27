@@ -79,6 +79,11 @@ class Settings(BaseSettings):
         default=40,
         alias="MINIMUM_ELEMENT_CHARS",
     )
+    mcp_api_key: str | None = Field(
+        default=None,
+        alias="MCP_API_KEY",
+        description="If set, the /mcp endpoint requires this key via X-API-Key or Authorization: Bearer header.",
+    )
 
     model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
 

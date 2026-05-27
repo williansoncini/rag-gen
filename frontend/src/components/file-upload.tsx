@@ -1,18 +1,20 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { FileText, UploadCloud } from "lucide-react";
+import { FileText, RefreshCcw, UploadCloud } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { uploadProjectFiles } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import type { DocumentFile } from "@/types";
+import { reindexProjectFile, uploadProjectFiles } from "@/lib/api";
+import { cn, getModelSelectionReadiness } from "@/lib/utils";
+import type { DocumentFile, Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
 type FileUploadProps = {
-  projectId: string;
+  project: Project;
+  runtimeConfig: RuntimeConfig | null;
+  providerSettings: ProjectProviderSettings | null;
   files: DocumentFile[];
   onUploaded: () => void | Promise<void>;
 };
@@ -27,16 +29,28 @@ function statusVariant(status: DocumentFile["status"]) {
   return "warning" as const;
 }
 
-export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
+export function FileUpload({ project, runtimeConfig, providerSettings, files, onUploaded }: FileUploadProps) {
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [reindexingFileId, setReindexingFileId] = useState<string | null>(null);
+  const readiness = getModelSelectionReadiness(
+    project.llm_model,
+    project.embedding_model,
+    runtimeConfig,
+    providerSettings,
+  );
+  const uploadBlocked = !readiness.ready;
 
   const processedFiles = files.filter((file) => file.status !== "PROCESSING").length;
   const progressValue = files.length > 0 ? Math.round((processedFiles / files.length) * 100) : 0;
 
   function queueFiles(fileList: FileList | null) {
+    if (uploadBlocked) {
+      setError(readiness.message ?? "O projeto ainda nao esta pronto para ingestao.");
+      return;
+    }
     if (!fileList) {
       return;
     }
@@ -45,6 +59,10 @@ export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
   }
 
   function handleUpload() {
+    if (uploadBlocked) {
+      setError(readiness.message ?? "O projeto ainda nao esta pronto para ingestao.");
+      return;
+    }
     if (queuedFiles.length === 0) {
       return;
     }
@@ -53,7 +71,7 @@ export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
     startTransition(() => {
       void (async () => {
         try {
-          await uploadProjectFiles(projectId, queuedFiles);
+          await uploadProjectFiles(project.id, queuedFiles);
           setQueuedFiles([]);
           await onUploaded();
         } catch (uploadError) {
@@ -71,18 +89,32 @@ export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
       </CardHeader>
 
       <CardContent className="grid gap-5">
+        {uploadBlocked ? (
+          <div className="rounded-[1.4rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+            <p className="font-medium text-foreground">Upload bloqueado ate o projeto ficar pronto</p>
+            <p className="mt-1">{readiness.message}</p>
+          </div>
+        ) : null}
+
         <label
           className={cn(
             "flex min-h-52 cursor-pointer flex-col items-center justify-center gap-3 rounded-[1.6rem] border border-dashed border-border bg-background/70 px-6 py-8 text-center transition",
-            isDragging && "border-primary bg-primary/10",
+            isDragging && !uploadBlocked && "border-primary bg-primary/10",
+            uploadBlocked && "cursor-not-allowed opacity-70",
           )}
-          onDragEnter={() => setIsDragging(true)}
+          onDragEnter={() => !uploadBlocked && setIsDragging(true)}
           onDragLeave={() => setIsDragging(false)}
           onDragOver={(event) => {
+            if (uploadBlocked) {
+              return;
+            }
             event.preventDefault();
             setIsDragging(true);
           }}
           onDrop={(event) => {
+            if (uploadBlocked) {
+              return;
+            }
             event.preventDefault();
             setIsDragging(false);
             queueFiles(event.dataTransfer.files);
@@ -93,14 +125,14 @@ export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
             <p className="text-lg font-semibold">Solte arquivos aqui ou clique para escolher</p>
             <p className="text-sm text-muted-foreground">Formatos suportados: PDF, TXT e Markdown.</p>
           </div>
-          <input className="hidden" multiple type="file" onChange={(event) => queueFiles(event.target.files)} />
+          <input className="hidden" disabled={uploadBlocked} multiple type="file" onChange={(event) => queueFiles(event.target.files)} />
         </label>
 
         {queuedFiles.length > 0 ? (
           <div className="rounded-[1.4rem] border border-border/70 bg-background/70 p-4">
             <div className="mb-3 flex items-center justify-between gap-4">
               <p className="text-sm font-medium">Fila pronta para upload</p>
-              <Button disabled={isPending} onClick={handleUpload} size="sm">
+              <Button disabled={isPending || uploadBlocked} onClick={handleUpload} size="sm">
                 {isPending ? "Enviando..." : `Enviar ${queuedFiles.length} arquivo(s)`}
               </Button>
             </div>
@@ -133,7 +165,34 @@ export function FileUpload({ projectId, files, onUploaded }: FileUploadProps) {
                     <p className="truncate font-medium text-foreground">{file.filename}</p>
                     <p className="truncate text-muted-foreground">{new Date(file.created_at).toLocaleString("pt-BR")}</p>
                   </div>
-                  <Badge variant={statusVariant(file.status)}>{file.status}</Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={statusVariant(file.status)}>{file.status}</Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={uploadBlocked || reindexingFileId === file.id || file.status === "PROCESSING"}
+                      title="Reprocessar este documento (regenera chunks + embeddings)"
+                      onClick={async () => {
+                        setError(null);
+                        setReindexingFileId(file.id);
+                        try {
+                          await reindexProjectFile(project.id, file.id);
+                          await onUploaded();
+                        } catch (reindexError) {
+                          setError(
+                            reindexError instanceof Error
+                              ? reindexError.message
+                              : "Falha ao reprocessar documento.",
+                          );
+                        } finally {
+                          setReindexingFileId(null);
+                        }
+                      }}
+                    >
+                      <RefreshCcw className="h-3.5 w-3.5" />
+                      {reindexingFileId === file.id ? "Enviando" : "Reindex"}
+                    </Button>
+                  </div>
                 </div>
               ))
             )}

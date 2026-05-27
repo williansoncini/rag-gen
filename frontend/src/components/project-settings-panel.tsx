@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getRuntimeModelCatalog, reindexProject, updateProject, updateProjectProviderSettings } from "@/lib/api";
+import { getModelSelectionReadiness, getProjectProviderAvailability } from "@/lib/utils";
 import type { Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
 type ProjectSettingsPanelProps = {
@@ -69,6 +70,20 @@ export function ProjectSettingsPanel({
   const [providerMessage, setProviderMessage] = useState<string | null>(null);
   const [isSavingProviderKey, setIsSavingProviderKey] = useState(false);
   const modelCatalog = getRuntimeModelCatalog(runtimeConfig);
+  const providerAvailability = getProjectProviderAvailability(runtimeConfig, providerSettings);
+  const selectionReadiness = getModelSelectionReadiness(
+    form.llm_model,
+    form.embedding_model,
+    runtimeConfig,
+    providerSettings,
+  );
+  const currentProjectReadiness = getModelSelectionReadiness(
+    project.llm_model,
+    project.embedding_model,
+    runtimeConfig,
+    providerSettings,
+  );
+  const readinessMessage = selectionReadiness.message ?? currentProjectReadiness.message;
 
   useEffect(() => {
     setForm(buildFormState(project));
@@ -197,12 +212,21 @@ export function ProjectSettingsPanel({
         <form className="grid gap-5" onSubmit={handleSave}>
           <div className="rounded-[1.3rem] border border-border/70 bg-background/70 p-4 text-sm text-muted-foreground">
             <div className="mb-3 flex flex-wrap gap-2">
-              <Badge variant="outline">OpenAI {runtimeConfig?.provider_availability.openai ? "pronto" : "sem chave"}</Badge>
-              <Badge variant="outline">Anthropic {runtimeConfig?.provider_availability.anthropic ? "pronto" : "sem chave"}</Badge>
-              <Badge variant="outline">Ollama {runtimeConfig?.provider_availability.ollama ? "disponivel" : "nao configurado"}</Badge>
+              <Badge variant="outline">OpenAI {providerAvailability.openai ? "pronto" : "sem chave"}</Badge>
+              <Badge variant="outline">Anthropic {providerAvailability.anthropic ? "pronto" : "sem chave"}</Badge>
+              <Badge variant="outline">Ollama {providerAvailability.ollama ? "disponivel" : "nao configurado"}</Badge>
             </div>
-            Preencha as chaves no backend para usar modelos cloud como default. Se voce trocar embeddings ou chunking, os arquivos existentes precisam ser reindexados.
+            OpenAI segue como rota principal deste projeto. Se voce trocar embeddings ou chunking, os arquivos existentes precisam ser reindexados.
           </div>
+
+          {readinessMessage ? (
+            <div className="rounded-[1.3rem] border border-amber-300/70 bg-amber-50/80 p-4 text-sm text-amber-950">
+              <p className="font-medium text-foreground">
+                {selectionReadiness.ready ? "O projeto atual ainda nao esta pronto" : "A configuracao atual ainda nao esta pronta"}
+              </p>
+              <p className="mt-1">{readinessMessage}</p>
+            </div>
+          ) : null}
 
           <div className="grid gap-2">
             <Label htmlFor="workspace-description">Descricao</Label>
@@ -258,7 +282,7 @@ export function ProjectSettingsPanel({
                       <SelectGroup key={provider}>
                         <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
                         {providerOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                          <SelectItem key={option.value} value={option.value} disabled={!providerAvailability[option.provider]}>
                             {option.label}
                           </SelectItem>
                         ))}
@@ -286,7 +310,7 @@ export function ProjectSettingsPanel({
                       <SelectGroup key={provider}>
                         <SelectLabel>{PROVIDER_LABELS[provider]}</SelectLabel>
                         {providerOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value} disabled={!option.enabled}>
+                          <SelectItem key={option.value} value={option.value} disabled={!providerAvailability[option.provider]}>
                             {option.label}
                           </SelectItem>
                         ))}
@@ -361,11 +385,16 @@ export function ProjectSettingsPanel({
               {requiresReindex ? <span>Salvar vai disparar uma nova reindexacao.</span> : <span>LLM pode ser trocado sem reindexar.</span>}
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => void handleManualReindex()} disabled={isSaving || isReindexing}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleManualReindex()}
+                disabled={isSaving || isReindexing || !currentProjectReadiness.ready}
+              >
                 <RefreshCcw className="h-4 w-4" />
                 {isReindexing ? "Reindexando..." : "Reindexar agora"}
               </Button>
-              <Button type="submit" disabled={isSaving || isReindexing}>
+              <Button type="submit" disabled={isSaving || isReindexing || !selectionReadiness.ready}>
                 <Save className="h-4 w-4" />
                 {isSaving ? "Salvando..." : "Salvar configuracoes"}
               </Button>

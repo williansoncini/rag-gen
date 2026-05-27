@@ -7,15 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import init_db
+from app.mcp_server import build_authenticated_mcp_app, mcp_app
 
 settings = get_settings()
+mounted_mcp_app = build_authenticated_mcp_app(settings.mcp_api_key)
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app_: FastAPI):
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
     init_db()
-    yield
+    # The MCP streamable-http app owns its own task group / session manager;
+    # enter its lifespan so the mounted /mcp endpoint is fully initialised.
+    async with mcp_app.lifespan(app_):
+        yield
 
 
 app = FastAPI(
@@ -33,3 +38,4 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.api_prefix)
+app.mount("/mcp", mounted_mcp_app)

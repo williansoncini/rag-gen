@@ -1,4 +1,5 @@
 import type {
+  ChatDebug,
   ChatStreamPayload,
   DocumentFile,
   PlatformSettings,
@@ -10,6 +11,9 @@ import type {
   ProjectUpdatePayload,
   ReindexResponse,
   RetrievalMode,
+  RunDetail,
+  RunListFilters,
+  RunSummary,
   RuntimeConfig,
   RuntimeModelCatalog,
   SourceCitation,
@@ -179,6 +183,13 @@ export async function reindexProject(projectId: string) {
   });
 }
 
+export async function reindexProjectFile(projectId: string, fileId: string) {
+  return apiFetch<ReindexResponse>(
+    `/api/projects/${projectId}/files/${fileId}/reindex`,
+    { method: "POST" },
+  );
+}
+
 export async function listProjectFiles(projectId: string) {
   return apiFetch<DocumentFile[]>(`/api/projects/${projectId}/files`);
 }
@@ -200,6 +211,7 @@ export async function streamProjectChat(
     onMeta?: (sessionId: string, retrievalMode: RetrievalMode) => void;
     onToken?: (token: string) => void;
     onSources?: (sources: SourceCitation[]) => void;
+    onDebug?: (debug: ChatDebug) => void;
     onDone?: () => void;
     onError?: (message: string) => void;
   },
@@ -225,6 +237,9 @@ export async function streamProjectChat(
       if (event.event === "sources") {
         handlers.onSources?.(event.data as SourceCitation[]);
       }
+      if (event.event === "debug") {
+        handlers.onDebug?.(event.data as ChatDebug);
+      }
       if (event.event === "done") {
         handlers.onDone?.();
       }
@@ -234,4 +249,35 @@ export async function streamProjectChat(
       }
     },
   );
+}
+
+export async function listRuns(filters: RunListFilters = {}) {
+  const params = new URLSearchParams();
+  if (filters.project_id) params.set("project_id", filters.project_id);
+  if (filters.kind) params.set("kind", filters.kind);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.parent_run_id) params.set("parent_run_id", filters.parent_run_id);
+  params.set("limit", String(filters.limit ?? 50));
+  const qs = params.toString();
+  return apiFetch<RunSummary[]>(`/api/runs${qs ? `?${qs}` : ""}`);
+}
+
+export async function getRunDetail(runId: string) {
+  return apiFetch<RunDetail>(`/api/runs/${runId}`);
+}
+
+export async function getRunArtifact(runId: string, kind: string) {
+  return apiFetch<unknown>(`/api/runs/${runId}/artifacts/${kind}`);
+}
+
+export function getProjectExportUrl(
+  projectId: string,
+  options: { includeFiles?: boolean; includeRuns?: boolean; runLimit?: number } = {},
+) {
+  const params = new URLSearchParams();
+  if (options.includeFiles) params.set("include_files", "true");
+  if (options.includeRuns === false) params.set("include_runs", "false");
+  if (options.runLimit != null) params.set("run_limit", String(options.runLimit));
+  const qs = params.toString();
+  return `${API_BASE_URL}/api/projects/${projectId}/export${qs ? `?${qs}` : ""}`;
 }
