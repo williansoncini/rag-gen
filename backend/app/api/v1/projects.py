@@ -1,10 +1,13 @@
+import json
 import shutil
 import uuid
 from pathlib import Path
 from uuid import UUID
 
+import numpy as np
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response, StreamingResponse
+from sklearn.decomposition import PCA
 from sqlalchemy import select
 
 from app.api.deps import (
@@ -20,11 +23,12 @@ from app.models.document_file import DocumentFile
 from app.models.project import Project
 from app.schemas.chat import ChatRequest
 from app.schemas.document_file import DocumentFileRead
-from app.schemas.project import ProjectCreate, ProjectRead, ProjectReindexResponse, ProjectUpdate
+from app.schemas.project import ProjectCreate, ProjectRead, ProjectReindexResponse, ProjectUpdate, VectorMapPoint
 from app.schemas.settings import ProjectProviderSettingsRead, ProjectProviderSettingsUpdate
 from app.services.chat import stream_chat_response
 from app.services.export import build_project_export
 from app.services.ingestion import ingest_document_file, reindex_project_documents
+from app.services.qdrant import get_qdrant_client
 from app.services.provider_settings import (
     project_has_openai_override,
     resolve_provider_context,
@@ -305,3 +309,86 @@ def export_project(
             "Content-Length": str(len(payload)),
         },
     )
+
+
+@router.get("/{project_id}/vectors/map", response_model=list[VectorMapPoint])
+def get_vectors_map(
+    project_id: UUID,
+    db: DatabaseSession,
+    max_points: int = Query(default=2000, ge=1, le=5000),
+) -> list[VectorMapPoint]:
+    """Return PCA-projected 2D coordinates for every indexed chunk in the project."""
+    project = get_project_or_404(db, project_id)
+    client = get_qdrant_client()
+
+    try:
+        info = client.get_collection(project.qdrant_collection_name)
+    except Exception:
+        return []
+
+    if (info.points_count or 0) == 0:
+        return []
+
+    # Scroll all points (with vectors) in batches.
+    all_records: list = []
+    offset = None
+    batch_size = min(500, max_points)
+    while len(all_records) < max_points:
+        batch, next_offset = client.scroll(
+            collection_name=project.qdrant_collection_name,
+            with_vectors=True,
+            with_payload=True,
+            limit=batch_size,
+            offset=offset,
+        )
+        all_records.extend(batch)
+        if next_offset is None:
+            break
+        offset = next_offset
+
+    all_records = all_records[:max_points]
+
+    # Filter out records without a usable dense vector.
+    valid = []
+    for rec in all_records:
+        v = rec.vector
+        if v is None:
+            continue
+        if isinstance(v, dict):
+            v = next(iter(v.values()), None)
+        if v is not None:
+            valid.append((rec, v))
+
+    if len(valid) < 2:
+        return []
+
+    vectors_np = np.array([v for _, v in valid], dtype=np.float32)
+    n_components = min(2, vectors_np.shape[0], vectors_np.shape[1])
+    coords = PCA(n_components=n_components).fit_transform(vectors_np)
+
+    result: list[VectorMapPoint] = []
+    for i, (rec, _) in enumerate(valid):
+        payload = rec.payload or {}
+
+        text_preview = ""
+        raw = payload.get("_node_content")
+        if raw:
+            try:
+                node_data = json.loads(raw)
+                text_preview = (node_data.get("text") or "")[:250]
+            except Exception:
+                pass
+
+        page = payload.get("page_number")
+        result.append(
+            VectorMapPoint(
+                id=str(rec.id),
+                x=float(coords[i, 0]),
+                y=float(coords[i, 1]) if coords.shape[1] > 1 else 0.0,
+                doc_name=str(payload.get("filename") or ""),
+                text_preview=text_preview,
+                page_number=int(page) if isinstance(page, (int, float)) else None,
+            )
+        )
+
+    return result

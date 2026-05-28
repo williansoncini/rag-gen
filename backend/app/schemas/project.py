@@ -49,3 +49,12 @@ class ProjectRead(BaseModel):
 class ProjectReindexResponse(BaseModel):
     status: str
     queued_files: int
+
+
+class VectorMapPoint(BaseModel):
+    id: str
+    x: float
+    y: float
+    doc_name: str
+    text_preview: str
+    page_number: int | None = None

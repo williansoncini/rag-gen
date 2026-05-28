@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Download, FileText, KeyRound, MessageSquare, RefreshCcw, Settings } from "lucide-react";
+import { Activity, Download, FileText, KeyRound, MessageSquare, Network, RefreshCcw, Settings } from "lucide-react";
 
 import { ChatPlayground } from "@/components/chat-playground";
 import { FileUpload } from "@/components/file-upload";
 import { ProjectSettingsPanel } from "@/components/project-settings-panel";
+import { VectorMap } from "@/components/vector-map";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,11 +22,12 @@ import {
 } from "@/lib/api";
 import type { DocumentFile, Project, ProjectProviderSettings, RuntimeConfig } from "@/types";
 
-type Tab = "documents" | "playground" | "settings";
+type Tab = "documents" | "playground" | "settings" | "vectors";
 
 const TABS: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "documents", label: "Documentos", icon: FileText },
   { id: "playground", label: "Playground", icon: MessageSquare },
+  { id: "vectors", label: "Mapa de Vetores", icon: Network },
   { id: "settings", label: "Configurações", icon: Settings },
 ];
 
@@ -182,6 +184,8 @@ export function ProjectWorkspace({ projectId }: ProjectWorkspaceProps) {
           providerSettings={providerSettings}
         />
       )}
+
+      {tab === "vectors" && <VectorMap projectId={project.id} />}
 
       {tab === "settings" && (
         <div className="grid gap-4 xl:grid-cols-3">

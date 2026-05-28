@@ -17,6 +17,7 @@ import type {
   RuntimeConfig,
   RuntimeModelCatalog,
   SourceCitation,
+  VectorMapPoint,
 } from "@/types";
 import { streamSse } from "@/lib/sse";
 
@@ -268,6 +269,12 @@ export async function getRunDetail(runId: string) {
 
 export async function getRunArtifact(runId: string, kind: string) {
   return apiFetch<unknown>(`/api/runs/${runId}/artifacts/${kind}`);
+}
+
+export async function getVectorsMap(projectId: string, maxPoints = 2000) {
+  return apiFetch<VectorMapPoint[]>(
+    `/api/projects/${projectId}/vectors/map?max_points=${maxPoints}`,
+  );
 }
 
 export function getProjectExportUrl(

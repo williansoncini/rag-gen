@@ -206,3 +206,12 @@ export type RunListFilters = {
   parent_run_id?: string;
   limit?: number;
 };
+
+export type VectorMapPoint = {
+  id: string;
+  x: number;
+  y: number;
+  doc_name: string;
+  text_preview: string;
+  page_number: number | null;
+};
