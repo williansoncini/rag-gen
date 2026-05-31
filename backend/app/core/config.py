@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "RAG Builder API"
+    app_name: str = "RAG Gen API"
     api_prefix: str = "/api"
     database_url: str = Field(
         default="postgresql+psycopg://ragbuilder:ragbuilder@localhost:5432/rag_builder",
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     unstructured_url: str = Field(
         default="http://localhost:8000", alias="UNSTRUCTURED_URL"
     )
-    upload_dir: str = Field(default="/tmp/rag-builder/uploads", alias="UPLOAD_DIR")
+    upload_dir: str = Field(default="/tmp/rag-gen/uploads", alias="UPLOAD_DIR")
     ollama_base_url: str = Field(
         default="http://localhost:11434", alias="OLLAMA_BASE_URL"
     )

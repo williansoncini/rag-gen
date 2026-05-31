@@ -17,8 +17,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "rag-for-all",
+  title: "rag-gen",
   description: "Plataforma self-hosted para criar, ingerir e servir projetos de RAG.",
+  icons: { icon: "/favicon.svg" },
 };
 
 // Inline script: applies the persisted theme class BEFORE first paint to avoid

@@ -1,4 +1,4 @@
-# RAG Builder Self-Hosted
+# RAG Gen — Self-Hosted
 
 Plataforma web self-hosted para criacao de multiplos projetos de RAG, com ingestao de documentos, configuracao de chunking, playground de chat com streaming e endpoint publico por projeto.
 

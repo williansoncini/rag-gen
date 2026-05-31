@@ -1,4 +1,4 @@
-"""MCP server exposing rag-for-all projects, documents, runs and chat as tools.
+"""MCP server exposing rag-gen projects, documents, runs and chat as tools.
 
 Mounted into the FastAPI app at ``/mcp`` using FastMCP's streamable-http transport.
 Tools reuse the same in-process services as the REST API so any client speaking
@@ -26,9 +26,9 @@ from app.services.chat import run_chat_completion
 logger = logging.getLogger(__name__)
 
 mcp = FastMCP(
-    name="rag-for-all",
+    name="rag-gen",
     instructions=(
-        "Tools to inspect and query a rag-for-all instance: list projects, list "
+        "Tools to inspect and query a rag-gen instance: list projects, list "
         "documents, ask questions against a project's indexed knowledge base, and "
         "drill into observability runs (ingestion, query, reindex). Every query "
         "tool returns a run_id that can be used with get_run() to inspect the "

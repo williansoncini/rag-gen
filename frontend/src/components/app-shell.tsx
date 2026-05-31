@@ -35,8 +35,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <span className="inline-block h-2 w-2 rounded-full bg-primary" aria-hidden />
-            <span>rag-for-all</span>
+            <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="16" cy="16" r="14" fill="#1e3a5f"/>
+            </svg>
+            <span>rag-gen</span>
           </Link>
 
           <nav className="flex items-center gap-1">
