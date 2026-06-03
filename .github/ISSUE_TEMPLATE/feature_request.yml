@@ -1,0 +1,67 @@
+name: Feature request
+description: Proponha uma melhoria de produto, DX ou automacao para o projeto.
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use este formulario para propor evolucoes no produto, na experiencia de contribuicao ou na automacao do repositorio.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou oportunidade
+      description: Qual dor, limitacao ou caso de uso esta motivando a proposta?
+      placeholder: Hoje nao conseguimos validar o fluxo X sem...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Descreva a mudanca sugerida da forma mais concreta possivel.
+      placeholder: Adicionar um endpoint/ajuste/workflow para...
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Quais outras abordagens voce avaliou?
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area principal
+      options:
+        - Backend API
+        - Frontend UI
+        - Retrieval / RAG
+        - Observability / Runs
+        - MCP server
+        - Docker / Infra local
+        - CI / GitHub automation
+        - Documentacao
+    validations:
+      required: true
+
+  - type: textarea
+    id: success
+    attributes:
+      label: Criterios de sucesso
+      description: Como saberemos que a feature ficou pronta?
+      placeholder: Quando for possivel...
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: Confirmei que esta proposta nao duplica outra issue aberta.
+          required: true
+        - label: Esta proposta nao inclui segredos nem dados privados.
+          required: true

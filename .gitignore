@@ -14,5 +14,6 @@ backend/uploads/
 
 frontend/.next/
 frontend/node_modules/
+*.tsbuildinfo
 
 .DS_Store

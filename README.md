@@ -89,6 +89,37 @@ docker compose --profile local-llm --profile local-llm-pull up --build
 
 8. O endpoint `GET /api/runtime` informa ao frontend quais provedores estao disponiveis, quais modelos estao habilitados e quais defaults o backend esta recomendando naquele ambiente.
 
+## Validacao local
+
+### Backend
+
+```bash
+python3 -m venv backend/.venv
+. backend/.venv/bin/activate
+pip install -r backend/requirements-dev.txt
+pytest backend/tests -q
+python3 -m compileall backend/app
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run test:run
+npm run lint
+npm run build
+```
+
+### Compose
+
+```bash
+docker compose config
+```
+
+O CI principal replica exatamente esse recorte: backend, frontend e validacao de Compose. Ele nao sobe Postgres, Qdrant, Redis, Unstructured ou Ollama no GitHub Actions; a cobertura inicial foca em logica pura, testes leves de API e build do frontend. Para validar a stack completa, rode `docker compose up --build` localmente.
+
 ### Enderecos
 
 - Frontend: `http://localhost:3000`
@@ -126,9 +157,16 @@ Se preferir manter o Ollama fora do Compose, ajuste `OLLAMA_BASE_URL` para o end
 ## Open source readiness
 
 - Use `.env.example` como base e nunca publique `.env` real com segredos.
-- Antes de abrir o repositorio, escolha e adicione uma `LICENSE` adequada ao modelo de distribuicao que voce quer seguir.
+- O projeto usa licenca MIT em `LICENSE`.
+- O repositorio inclui CI em `.github/workflows/ci.yml`, templates de issue/PR e `dependabot.yml` para manutencao automatica basica.
 - O projeto inclui guias iniciais em `CONTRIBUTING.md` e `SECURITY.md` para facilitar contribuicoes externas e reporte responsavel de vulnerabilidades.
 - Se for expor a API publicamente, revise rate limiting, rotacao de chaves de projeto e politicas de observabilidade antes do deploy.
+
+## Releases
+
+- O fluxo inicial de release e manual por tag Git.
+- Antes de publicar uma release, garanta um run verde do CI e faca pelo menos um smoke manual com `docker compose up --build`.
+- Quando o repositorio estiver no GitHub, habilite branch protection no `main` exigindo os checks do workflow de CI.
 
 ## Endpoints principais
 
@@ -173,3 +211,4 @@ curl -X POST http://localhost:8001/api/v1/query/SEU_PROJECT_API_KEY \
 
 - Guia de contribuicao: `CONTRIBUTING.md`
 - Reporte responsavel de vulnerabilidades: `SECURITY.md`
+- Templates de issue e PR: `.github/`

@@ -14,6 +14,23 @@ Obrigado por considerar contribuir com este projeto.
 2. Suba a stack com `docker compose up --build`.
 3. Use o playground e o painel de diagnostico para validar retrieval, scores e comportamento do chat.
 
+## Setup para contribuicao
+
+### Backend
+
+```bash
+python3 -m venv backend/.venv
+. backend/.venv/bin/activate
+pip install -r backend/requirements-dev.txt
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+```
+
 ## Diretrizes de codigo
 
 1. Preserve o direcionamento OpenAI-first do produto. Ollama continua opcional e explicito.
@@ -25,9 +42,11 @@ Obrigado por considerar contribuir com este projeto.
 ## Validacao minima
 
 1. Rode validacoes focadas nos arquivos alterados sempre que possivel.
-2. Para backend Python, use pelo menos `python3 -m compileall backend/app` ou um alvo mais estreito quando a mudanca for localizada.
-3. Para frontend, rode lint e revise erros de tipagem quando o ambiente estiver preparado.
-4. Se a mudanca afetar retrieval, teste pelo menos uma pergunta que antes falhava e verifique o painel de debug do playground.
+2. Para backend Python, rode `pytest backend/tests -q` quando a mudanca tocar logica coberta por testes e use pelo menos `python3 -m compileall backend/app` ou um alvo mais estreito quando a mudanca for localizada.
+3. Para frontend, rode `npm run typecheck`, `npm run test:run`, `npm run lint` e, quando a mudanca afetar build ou App Router, `npm run build` em `frontend/`.
+4. Use `docker compose config` antes de abrir PR quando houver qualquer alteracao em Compose, Dockerfiles ou variaveis de ambiente.
+5. Se a mudanca afetar retrieval, teste pelo menos uma pergunta que antes falhava e verifique o painel de debug do playground.
+6. O CI do GitHub nao sobe servicos externos na primeira versao. Se sua mudanca depender de Postgres, Qdrant, Unstructured, Redis ou Ollama, descreva claramente o smoke manual executado no PR.
 
 ## Documentacao
 
@@ -36,5 +55,4 @@ Obrigado por considerar contribuir com este projeto.
 
 ## Escopo fora desta politica
 
-- Este arquivo nao define o licenciamento do projeto.
-- A escolha da `LICENSE` fica a cargo do mantenedor.
+- Branch protection, releases e secrets do GitHub precisam ser configurados no repositorio remoto pelo mantenedor.

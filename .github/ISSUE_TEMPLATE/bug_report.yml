@@ -1,0 +1,87 @@
+name: Bug report
+description: Reporte um defeito reproduzivel na aplicacao, na stack local ou na experiencia de contribuicao.
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pelo reporte.
+
+        Nao publique vulnerabilidades ou segredos aqui. Para temas de seguranca, siga o fluxo descrito em `SECURITY.md`.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Resumo do problema
+      description: O que esta quebrado e qual o impacto pratico?
+      placeholder: O endpoint /api/runtime retorna 500 quando...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Liste os passos minimos para reproduzir o comportamento.
+      placeholder: |
+        1. Subir a stack com docker compose up --build
+        2. Abrir /settings
+        3. Salvar uma chave OpenAI valida
+        4. Observar o erro...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+      placeholder: A configuracao deveria ser salva e refletida no runtime.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado atual
+      placeholder: Recebo 500 com a mensagem...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area afetada
+      options:
+        - Backend API
+        - Frontend UI
+        - Retrieval / RAG
+        - Docker / Infra local
+        - CI / GitHub Actions
+        - Documentacao
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente
+      description: Informe OS, versoes relevantes, branch/commit e qualquer variavel importante sem expor segredos.
+      placeholder: Ubuntu 24.04, Python 3.12, Node 22, branch main, docker compose plugin 2.x...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, stack traces ou screenshots
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: Revisei se ja existe uma issue parecida aberta.
+          required: true
+        - label: Removi ou mascarei segredos, tokens e dados sensiveis.
+          required: true
